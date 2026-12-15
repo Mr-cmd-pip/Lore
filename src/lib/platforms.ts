@@ -63,7 +63,7 @@ export const PLATFORMS: Record<PlatformId, PlatformMeta> = {
     entityNoun: "chats",
     itemNoun: "messages",
     source: "ChatGPT data export (conversations.json). Only timestamps and chat titles are kept; message text is never read.",
-    howTo: "ChatGPT → Settings → Data controls → Export data. Upload the ZIP or conversations.json. Layout from community documentation; not yet checked against a real export.",
+    howTo: "ChatGPT → Settings → Data controls → Export data. Upload the ZIP or the conversations-*.json files (large exports are split into several). Checked against one real export.",
     steps: [100, 1000, 5000, 20000],
   },
   youtube: {
