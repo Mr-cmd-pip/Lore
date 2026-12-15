@@ -19,7 +19,7 @@ Resume point for future sessions. Update at the end of every milestone.
 | 4 | Auth + provider adapters + GitHub integration | code + unit tests done; NOT verified live (needs Supabase + OAuth apps) |
 | 4 | Auth + GitHub OAuth | todo |
 | 5 | Public sharing | done (not verified live) |
-| 6 | Extra import formats | todo |
+| 6 | Extra import formats | done |
 | 7 | More platforms (ChatGPT first) | todo |
 | 8 | Recap experience (Life Lore, Loreprint, Identity, Timeline, Lore vs Lore) | todo |
 | 9 | Export (video) | todo |
@@ -68,3 +68,9 @@ Resume point for future sessions. Update at the end of every milestone.
 - QR (qrcode, generated client-side), copy, revoke, delete in Settings.
 - Not built: per-recap OG images (would need a server render of approved stats; decided against to keep unlisted links opaque), view analytics beyond a counter, public directory (visibility "public" only means "not described as unlisted").
 - Limits: password attempts aren't rate-limited at DB level (bcrypt cost 10 slows guessing; add edge rate limiting before launch).
+
+## Milestone 6 notes (more import formats)
+- `src/lib/tables.ts`: .xlsx (JSZip + cached-value XML scan; date-styled serials → ISO; formulas/macros/external links never read), .html (tokenizer, scripts/styles dropped, tables only), .txt/.tsv (delimiter or dated-line detection), nested JSON → flattened rows, multi-CSV merge by header. All become plain CSV text, then the usual mapper.
+- Legacy binary .xls is rejected with guidance (no safe parser bundled; SheetJS on npm is unmaintained/vulnerable).
+- Mapper: column suggestions, explicit date formats (day-first/month-first/epoch), ambiguous slash dates refused rather than guessed, "dates as Lore reads them" preview, per-layout presets in IndexedDB (`mapperPresets`), multi-sheet table picker.
+- Limits: XLSX shared-string rich text is concatenated; merged cells/hidden sheets aren't interpreted; ZIP-nested spreadsheets aren't opened (only top-level files); 1M-row cap.

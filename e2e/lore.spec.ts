@@ -40,8 +40,10 @@ test("malformed and unsupported files give clear errors", async ({ page }) => {
   await page.goto("/import");
   await page.setInputFiles('input[type="file"]', { name: "bad.json", mimeType: "application/json", buffer: Buffer.from("{not json") });
   await expect(page.locator("p[role=alert]")).toContainText("couldn't recognise");
-  await page.setInputFiles('input[type="file"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
+  await page.setInputFiles('input[type="file"]', { name: "notes.docx", mimeType: "application/octet-stream", buffer: Buffer.from("hi") });
   await expect(page.locator("p[role=alert]")).toContainText("isn't supported");
+  await page.setInputFiles('input[type="file"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
+  await expect(page.locator("p[role=alert]")).toContainText("can't be mapped");
   await page.setInputFiles('input[type="file"]', { name: "empty.json", mimeType: "application/json", buffer: Buffer.from("[]") });
   await expect(page.locator("p[role=alert]")).toBeVisible();
 });
@@ -195,4 +197,34 @@ test("public share page shows a neutral not-available state for unknown links an
   await page.goto("/r/short");
   await expect(page.getByRole("heading", { name: /isn.t available/ })).toBeVisible();
   expect(await page.locator('meta[name="robots"]').getAttribute("content")).toMatch(/noindex/);
+});
+
+test("xlsx upload: suggested mapping, explicit day-first dates, preset remembered", async ({ page }) => {
+  const z = new JSZip();
+  z.file("xl/workbook.xml", '<workbook><sheets><sheet name="Walks" sheetId="1"/></sheets></workbook>');
+  z.file("xl/worksheets/sheet1.xml", `<worksheet><sheetData>
+    <row r="1"><c r="A1" t="inlineStr"><is><t>Date</t></is></c><c r="B1" t="inlineStr"><is><t>Sport</t></is></c><c r="C1" t="inlineStr"><is><t>Distance</t></is></c></row>
+    <row r="2"><c r="A2" t="inlineStr"><is><t>25/01/2026</t></is></c><c r="B2" t="inlineStr"><is><t>walk</t></is></c><c r="C2"><f>2+2</f><v>4</v></c></row>
+    <row r="3"><c r="A3" t="inlineStr"><is><t>26/01/2026</t></is></c><c r="B3" t="inlineStr"><is><t>run</t></is></c><c r="C3"><v>6</v></c></row></sheetData></worksheet>`);
+  const buffer = await z.generateAsync({ type: "nodebuffer" });
+  await page.goto("/import");
+  await page.setInputFiles('input[type="file"]', { name: "walks.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer });
+  await expect(page.getByRole("heading", { name: /Map columns/ })).toBeVisible();
+  await expect(page.getByLabel("Date / time column (required)")).toHaveValue("Date");
+  await expect(page.getByLabel("Category column (optional)")).toHaveValue("Sport");
+  await expect(page.getByLabel(/Number column/)).toHaveValue("Distance");
+  await expect(page.getByLabel("Date format")).toHaveValue("dmy"); // 25/01 can only be day-first
+  await expect(page.getByText(/2026-01-25T00:00:00Z/)).toBeVisible();
+  await page.getByRole("button", { name: "Preview import" }).click();
+  await expect(page.getByText("New records").locator("..")).toContainText("2");
+  // same layout again → the saved mapping is applied
+  await page.reload();
+  await page.setInputFiles('input[type="file"]', { name: "walks.xlsx", mimeType: "application/octet-stream", buffer });
+  await expect(page.getByText(/saved mapping for this layout was applied/)).toBeVisible();
+});
+
+test("unsupported legacy .xls is rejected with guidance", async ({ page }) => {
+  await page.goto("/import");
+  await page.setInputFiles('input[type="file"]', { name: "old.xls", mimeType: "application/vnd.ms-excel", buffer: Buffer.from("x") });
+  await expect(page.getByRole("alert").filter({ hasText: /isn.t supported/ })).toBeVisible();
 });

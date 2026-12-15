@@ -6,7 +6,8 @@ import type { Quality } from "@/lib/diagnostics";
 import { importInWorker } from "@/lib/work";
 import type { JobOutput } from "@/lib/importJob";
 import { fmtDay, fmtNumber, fmtShort } from "@/lib/format";
-import { csvColumns, parseCustom } from "@/lib/parsers/custom";
+import { csvColumns, detectDateFormat, parseCustom, parseDate, suggestMapping, type DateFormat } from "@/lib/parsers/custom";
+import { loadPreset, savePreset } from "@/lib/presets";
 import { fetchGithubEvents } from "@/lib/parsers/github";
 import { PLATFORMS, SUPPORTED } from "@/lib/platforms";
 import { useStore } from "@/lib/store";
@@ -21,8 +22,9 @@ export default function ImportPage() {
   const [busy, setBusy] = useState<{ text: string; pct: number } | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
-  const [mapping, setMapping] = useState<{ file: FileEntry; columns: string[]; sample: Record<string, string>[] } | null>(null);
-  const [map, setMap] = useState({ ts: "", entity: "", value: "", noun: "rows" });
+  const [mapping, setMapping] = useState<{ file: FileEntry; columns: string[]; sample: Record<string, string>[]; tables: FileEntry[]; preset: boolean } | null>(null);
+  const [map, setMap] = useState<{ ts: string; entity: string; value: string; noun: string; dateFormat: DateFormat }>({ ts: "", entity: "", value: "", noun: "rows", dateFormat: "auto" });
+  const [remember, setRemember] = useState(true);
   const [gh, setGh] = useState("");
   const [countWords, setCountWords] = useState(false);
   const [fp, setFp] = useState("");
@@ -34,19 +36,23 @@ export default function ImportPage() {
     setPending({ platform, label, unit, files, fresh, duplicates, result, source, detected, quality: q });
   };
 
+  const openTable = async (tables: FileEntry[], file: FileEntry) => {
+    const c = csvColumns(file);
+    if (!c.columns.length) throw new ImportError("This table has no header row, so columns can't be mapped.");
+    const preset = await loadPreset(c.columns);
+    const guess = suggestMapping(c.columns, c.sample);
+    const dateFormat = preset?.dateFormat ?? detectDateFormat(c.sample.map((r) => r[guess.ts] ?? "")).format;
+    setMap(preset ? { ts: preset.ts, entity: preset.entity ?? "", value: preset.value ?? "", noun: preset.noun, dateFormat } : { ...guess, noun: "rows", dateFormat });
+    setMapping({ file, ...c, tables, preset: !!preset });
+  };
+
   const handleOut = async (out: JobOutput, source: Dataset["source"]) => {
     if (out.kind === "error") throw new ImportError(out.message);
     if (out.kind === "parsed") {
       if (!out.result.records.length) throw new ImportError(`This looks like ${PLATFORMS[out.platform].label} data, but no usable records were found (${out.result.skipped} rows skipped).`);
       return stage(out.platform, out.result, out.names, source, true, out.quality);
     }
-    if (out.csv) {
-      const c = csvColumns(out.csv);
-      if (!c.columns.length) throw new ImportError("This CSV has no header row, so columns can't be mapped.");
-      const guess = c.columns.find((x) => /date|time|when|day/i.test(x)) ?? c.columns[0];
-      setMap({ ts: guess, entity: "", value: "", noun: "rows" });
-      return setMapping({ file: out.csv, ...c });
-    }
+    if (out.tables.length) return openTable(out.tables, out.tables[0]);
     setFp(out.fingerprint);
     throw new ImportError("We couldn't recognise this data. Supported: Spotify streaming history, Discord data packages, GitHub public events, or any CSV you map manually.");
   };
@@ -73,9 +79,11 @@ export default function ImportPage() {
 
   const previewMap = () => run(async () => {
     if (!mapping) return;
-    const r = parseCustom(mapping.file, { ts: map.ts, entity: map.entity || undefined, value: map.value || undefined, noun: map.noun });
+    const m = { ts: map.ts, entity: map.entity || undefined, value: map.value || undefined, noun: map.noun, dateFormat: map.dateFormat };
+    const r = parseCustom(mapping.file, m);
     if (!r.records.length) { setMapping(mapping); throw new ImportError(`No rows had a readable date in "${map.ts}" (${r.skipped} skipped). Try a different column.`); }
-    await stage("custom", r, [mapping.file.name], "file", false, undefined, { kind: "count", noun: map.value ? map.noun.trim() || "units" : "rows" }, mapping.file.name.replace(/\.csv$/i, ""));
+    if (remember) await savePreset(mapping.columns, m);
+    await stage("custom", r, [mapping.file.name], "file", false, undefined, { kind: "count", noun: map.value ? map.noun.trim() || "units" : "rows" }, mapping.file.name.replace(/#.*$|\.(csv|xlsx|html?|txt|tsv|json)$/gi, ""));
   });
 
   const confirm = async () => {
@@ -97,10 +105,10 @@ export default function ImportPage() {
         <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(e.dataTransfer.files); }}
           className={`grid place-items-center rounded-2xl border-2 border-dashed p-10 text-center transition-colors ${drag ? "border-accent bg-raise" : "border-line"}`}>
           <Icon name="upload" className="mb-3 size-8 text-muted" />
-          <p className="font-semibold">Drop a .zip, .json or .csv here</p>
-          <p className="mt-1 text-sm text-muted">Up to 300 MB per file. Spotify, Discord and GitHub are detected automatically.</p>
+          <p className="font-semibold">Drop a .zip, .json, .csv or .xlsx here</p>
+          <p className="mt-1 text-sm text-muted">Also .html tables and .txt/.tsv. Up to 300 MB per file. Spotify, Discord and GitHub are detected automatically; anything else can be mapped. Spreadsheets are read as plain values only; formulas, macros and scripts are never run.</p>
           <button className="btn btn-primary mt-5" onClick={() => input.current?.click()} disabled={!!busy}>Choose files</button>
-          <input ref={input} type="file" multiple accept=".json,.csv,.zip" hidden aria-label="Choose files to import" onChange={(e) => { if (e.target.files) onFiles(e.target.files); e.target.value = ""; }} />
+          <input ref={input} type="file" multiple accept=".json,.csv,.zip,.xlsx,.html,.htm,.txt,.tsv" hidden aria-label="Choose files to import" onChange={(e) => { if (e.target.files) onFiles(e.target.files); e.target.value = ""; }} />
         </div>
         {busy && (
           <div className="mt-4" role="status"><div className="mb-1 text-sm text-muted">{busy.text}</div>
@@ -121,7 +129,11 @@ export default function ImportPage() {
       {mapping && (
         <section className="mt-8 rounded-2xl border border-line p-5" aria-labelledby="mp">
           <h2 id="mp" className="text-lg font-bold">Map columns for “{mapping.file.name}”</h2>
-          <p className="mt-1 text-sm text-muted">This CSV isn&apos;t a known export. Tell Lore which column is the date; the others are optional.</p>
+          <p className="mt-1 text-sm text-muted">This isn&apos;t a known export. Lore suggested columns from their names; check them, and tell Lore how dates are written. Everything else is optional.{mapping.preset && " Your saved mapping for this layout was applied."}</p>
+          {mapping.tables.length > 1 && (
+            <label className="mt-3 grid gap-1"><span className="label">Table</span>
+              <select className="field" value={mapping.file.name} onChange={(e) => run(async () => openTable(mapping.tables, mapping.tables.find((t) => t.name === e.target.value)!))}>{mapping.tables.map((t) => <option key={t.name}>{t.name}</option>)}</select></label>
+          )}
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1"><span className="label">Date / time column (required)</span>
               <select className="field" value={map.ts} onChange={(e) => setMap({ ...map, ts: e.target.value })}>{mapping.columns.map((c) => <option key={c}>{c}</option>)}</select></label>
@@ -129,10 +141,22 @@ export default function ImportPage() {
               <select className="field" value={map.entity} onChange={(e) => setMap({ ...map, entity: e.target.value })}><option value="">— none —</option>{mapping.columns.map((c) => <option key={c}>{c}</option>)}</select></label>
             <label className="grid gap-1"><span className="label">Number column (optional; otherwise each row counts as 1)</span>
               <select className="field" value={map.value} onChange={(e) => setMap({ ...map, value: e.target.value })}><option value="">— none —</option>{mapping.columns.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label className="grid gap-1"><span className="label">Date format</span>
+              <select className="field" value={map.dateFormat} onChange={(e) => setMap({ ...map, dateFormat: e.target.value as DateFormat })}>
+                <option value="auto">ISO / automatic (2024-01-31, epoch)</option><option value="dmy">Day first (31/01/2024)</option><option value="mdy">Month first (01/31/2024)</option>
+                <option value="epoch-s">Unix seconds</option><option value="epoch-ms">Unix milliseconds</option></select></label>
             {map.value && <label className="grid gap-1"><span className="label">What does that number measure?</span><input className="field" value={map.noun} onChange={(e) => setMap({ ...map, noun: e.target.value })} placeholder="km, pages, €…" /></label>}
           </div>
-          <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr>{mapping.columns.map((c) => <th key={c} className="pr-4 pb-1 font-semibold">{c}</th>)}</tr></thead>
+          {(() => {
+            const vals = mapping.sample.map((r) => r[map.ts] ?? "");
+            const det = detectDateFormat(vals);
+            return det.ambiguous && map.dateFormat === "auto" ? <p role="alert" className="mt-3 text-sm text-danger">These dates could be day-first or month-first. Pick one above; Lore won&apos;t guess.</p> : null;
+          })()}
+          <div className="mt-4 overflow-x-auto"><p className="label mb-1">Dates as Lore reads them</p>
+            <ul className="mb-4 text-xs text-muted">{mapping.sample.map((r, i) => { const t = parseDate(r[map.ts], map.dateFormat); return <li key={i}>{r[map.ts] || "(empty)"} → {Number.isFinite(t) ? new Date(t).toISOString().replace(".000Z", "Z") : "unreadable, row would be skipped"}</li>; })}</ul>
+            <table className="w-full text-left text-xs"><thead><tr>{mapping.columns.map((c) => <th key={c} className="pr-4 pb-1 font-semibold">{c}</th>)}</tr></thead>
             <tbody>{mapping.sample.map((r, i) => <tr key={i} className="text-muted">{mapping.columns.map((c) => <td key={c} className="pr-4 py-0.5">{r[c]}</td>)}</tr>)}</tbody></table></div>
+          <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[var(--accent)]" checked={remember} onChange={(e) => setRemember(e.target.checked)} />Remember this mapping for files with the same columns (kept on this device)</label>
           <button className="btn btn-primary mt-5" onClick={previewMap}>Preview import</button>
         </section>
       )}
