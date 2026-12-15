@@ -2,10 +2,11 @@ import type { FileEntry, Parser, ParseOpts, ParseResult, PlatformId } from "../t
 import { quality, validateDates, type Quality } from "../diagnostics";
 import { discord } from "./discord";
 import { github } from "./github";
+import { MORE } from "./more";
 import { spotify } from "./spotify";
 
 /** Add a platform by adding a parser here; analytics and the viewer need no changes. */
-export const PARSERS: Parser[] = [spotify, discord, github];
+export const PARSERS: Parser[] = [spotify, discord, github, ...MORE];
 
 export function detectPlatform(files: FileEntry[]): Parser | undefined {
   return PARSERS.find((p) => p.detect(files));

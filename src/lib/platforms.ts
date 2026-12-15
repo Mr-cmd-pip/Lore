@@ -46,6 +46,56 @@ export const PLATFORMS: Record<PlatformId, PlatformMeta> = {
     howTo: "Enter a username to fetch public activity directly from api.github.com, or upload a saved events JSON file.",
     steps: [100, 500, 1000, 5000],
   },
+  netflix: {
+    label: "Netflix",
+    accent: "#FF4D5E",
+    unit: { kind: "duration", noun: "minutes" },
+    entityNoun: "shows",
+    itemNoun: "titles",
+    source: "Netflix “Download your personal information” ZIP; only ViewingActivity.csv is read.",
+    howTo: "Netflix → Account → Security → Download your personal information. When the ZIP arrives, upload it (or ViewingActivity.csv). Layout from community documentation; not yet checked against a real export.",
+    steps: [10 * HOUR, 100 * HOUR, 500 * HOUR, 1000 * HOUR],
+  },
+  chatgpt: {
+    label: "ChatGPT",
+    accent: "#3DDBB0",
+    unit: { kind: "count", noun: "prompts" },
+    entityNoun: "chats",
+    itemNoun: "messages",
+    source: "ChatGPT data export (conversations.json). Only timestamps and chat titles are kept; message text is never read.",
+    howTo: "ChatGPT → Settings → Data controls → Export data. Upload the ZIP or conversations.json. Layout from community documentation; not yet checked against a real export.",
+    steps: [100, 1000, 5000, 20000],
+  },
+  youtube: {
+    label: "YouTube",
+    accent: "#FF6B6B",
+    unit: { kind: "count", noun: "videos" },
+    entityNoun: "channels",
+    itemNoun: "videos",
+    source: "Google Takeout → YouTube → history → watch-history.json (JSON format).",
+    howTo: "takeout.google.com → deselect all → YouTube and YouTube Music → choose History in JSON format. Upload the ZIP or watch-history.json. Counts videos; the export has no watch time.",
+    steps: [100, 1000, 5000, 20000],
+  },
+  letterboxd: {
+    label: "Letterboxd",
+    accent: "#4DD2FF",
+    unit: { kind: "count", noun: "films" },
+    entityNoun: "decades",
+    itemNoun: "films",
+    source: "Letterboxd account export (diary.csv).",
+    howTo: "Letterboxd → Settings → Data → Export your data. Upload the ZIP or diary.csv. Layout from community documentation; not yet checked against a real export.",
+    steps: [10, 50, 100, 365],
+  },
+  strava: {
+    label: "Strava",
+    accent: "#FC7A1E",
+    unit: { kind: "duration", noun: "minutes" },
+    entityNoun: "activity types",
+    itemNoun: "activities",
+    source: "Strava bulk export (activities.csv). Dates are read as English, UTC.",
+    howTo: "Strava → Settings → My Account → Download or Delete Your Account → Get Started → Request Your Archive. Upload the ZIP or activities.csv. Layout from community documentation; not yet checked against a real export.",
+    steps: [10 * HOUR, 50 * HOUR, 100 * HOUR, 500 * HOUR],
+  },
   custom: {
     label: "Custom data",
     accent: "#FFC93C",
@@ -58,4 +108,4 @@ export const PLATFORMS: Record<PlatformId, PlatformMeta> = {
   },
 };
 
-export const SUPPORTED: PlatformId[] = ["spotify", "discord", "github"];
+export const SUPPORTED: PlatformId[] = ["spotify", "discord", "github", "netflix", "chatgpt", "youtube", "letterboxd", "strava"];

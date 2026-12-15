@@ -1,4 +1,4 @@
-export type PlatformId = "spotify" | "discord" | "github" | "custom";
+export type PlatformId = "spotify" | "discord" | "github" | "netflix" | "chatgpt" | "youtube" | "letterboxd" | "strava" | "custom";
 
 /** Normalized activity record. `ts` is epoch ms (UTC). Units live on the dataset, never mixed across platforms. */
 export interface Rec {

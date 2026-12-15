@@ -20,7 +20,7 @@ Resume point for future sessions. Update at the end of every milestone.
 | 4 | Auth + GitHub OAuth | todo |
 | 5 | Public sharing | done (not verified live) |
 | 6 | Extra import formats | done |
-| 7 | More platforms (ChatGPT first) | todo |
+| 7 | More platforms (ChatGPT first) | partial: 5 of 10 platforms (Documented, not Verified) |
 | 8 | Recap experience (Life Lore, Loreprint, Identity, Timeline, Lore vs Lore) | todo |
 | 9 | Export (video) | todo |
 | 10 | Security audit, QA, deployment prep | todo |
@@ -74,3 +74,8 @@ Resume point for future sessions. Update at the end of every milestone.
 - Legacy binary .xls is rejected with guidance (no safe parser bundled; SheetJS on npm is unmaintained/vulnerable).
 - Mapper: column suggestions, explicit date formats (day-first/month-first/epoch), ambiguous slash dates refused rather than guessed, "dates as Lore reads them" preview, per-layout presets in IndexedDB (`mapperPresets`), multi-sheet table picker.
 - Limits: XLSX shared-string rich text is concatenated; merged cells/hidden sheets aren't interpreted; ZIP-nested spreadsheets aren't opened (only top-level files); 1M-row cap.
+
+## Milestone 7 notes (platforms)
+- Researched export layouts first (web search): all community-documented, none official. Built Netflix, ChatGPT, YouTube, Letterboxd, Strava as tolerant parsers (`parsers/more.ts`) with metadata, demo data and tests; each says in its UI copy that it is not yet checked against a real export.
+- Skipped with reasons: Reddit, MAL/AniList, Last.fm, Steam, Instagram/TikTok (docs/PLATFORMS.md).
+- Not yet done for new platforms: bespoke intro/visual identity beyond accent color; platform-specific highlights slides (generic slides only).

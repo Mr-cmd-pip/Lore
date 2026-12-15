@@ -21,7 +21,7 @@ export function Stage({ cfg, children, className = "", style }: { cfg: RecapConf
 
 export interface SlideProps { s: SourceData; all: SourceData[]; cfg: RecapConfig; period: string; progress: MotionValue<number> }
 
-const VERB: Record<string, string> = { spotify: "minutes listened", discord: "messages sent", github: "public GitHub events" };
+const VERB: Record<string, string> = { spotify: "minutes listened", discord: "messages sent", github: "public GitHub events", netflix: "minutes watched", chatgpt: "prompts sent", youtube: "videos watched", letterboxd: "films logged", strava: "minutes active" };
 const verb = (s: SourceData) => VERB[s.platform] ?? s.unit.noun;
 const PATTERN: Record<string, Variant> = { intro: "rings", total: "stripes", peak: "arcs", top: "blocks", streak: "arcs", discover: "rings", evolution: "stripes", archetype: "rings", milestones: "blocks", overview: "blocks" };
 
