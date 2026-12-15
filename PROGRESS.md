@@ -18,7 +18,7 @@ Resume point for future sessions. Update at the end of every milestone.
 | 3 | Guest / account / private modes | done |
 | 4 | Auth + provider adapters + GitHub integration | code + unit tests done; NOT verified live (needs Supabase + OAuth apps) |
 | 4 | Auth + GitHub OAuth | todo |
-| 5 | Public sharing | todo |
+| 5 | Public sharing | done (not verified live) |
 | 6 | Extra import formats | todo |
 | 7 | More platforms (ChatGPT first) | todo |
 | 8 | Recap experience (Life Lore, Loreprint, Identity, Timeline, Lore vs Lore) | todo |
@@ -60,3 +60,11 @@ Resume point for future sessions. Update at the end of every milestone.
 - Synced data: contribution-day records (unit: contributions) + account aggregates (commits/PRs/reviews/languages) shown in GitHub highlights, labelled by source.
 - Limits: GraphQL only returns counts per day/year (no commit timestamps); rate limit is per-instance memory.
 - Docs: docs/OAUTH.md (registration steps).
+
+## Milestone 5 notes (public sharing)
+- Owner picks exact statistics (`src/lib/share.ts`); identifying ones (top artist/channel/repo) are off by default; demo never shareable.
+- DB `create_share_link` stores a 24-char (144-bit) slug, bcrypt password, expiry, approved stats; `get_shared_recap` returns only those and `null` for unknown/expired/revoked.
+- `/r/[slug]`: client page, anonymous RPC, password form, `noindex`, generic metadata (no per-recap OG so link-preview bots learn nothing). `robots.ts` disallows /r/.
+- QR (qrcode, generated client-side), copy, revoke, delete in Settings.
+- Not built: per-recap OG images (would need a server render of approved stats; decided against to keep unlisted links opaque), view analytics beyond a counter, public directory (visibility "public" only means "not described as unlisted").
+- Limits: password attempts aren't rate-limited at DB level (bcrypt cost 10 slows guessing; add edge rate limiting before launch).

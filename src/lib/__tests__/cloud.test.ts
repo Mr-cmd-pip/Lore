@@ -9,7 +9,7 @@ const fakeClient = () => {
   const calls: unknown[] = [];
   const c: CloudClient = {
     upsertRecap: vi.fn(async (_u, s) => { calls.push(s); }),
-    listRecaps: vi.fn(async () => []), listConnections: vi.fn(async () => []), deleteMyCloudData: vi.fn(async () => {}), setSyncMode: vi.fn(async () => {}),
+    listRecaps: vi.fn(async () => []), listConnections: vi.fn(async () => []), createShareLink: vi.fn(async () => "s"), listShareLinks: vi.fn(async () => []), revokeShareLink: vi.fn(async () => {}), deleteShareLink: vi.fn(async () => {}), deleteMyCloudData: vi.fn(async () => {}), setSyncMode: vi.fn(async () => {}),
   };
   return { c, calls };
 };

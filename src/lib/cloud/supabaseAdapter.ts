@@ -22,6 +22,15 @@ export function supabaseAdapter(sb: SupabaseClient): CloudClient {
       const r = must(await sb.from("connected_accounts").select("provider, display_name, status, last_synced_at"));
       return r.data ?? [];
     },
+    async createShareLink(a) {
+      const r = must(await sb.rpc("create_share_link", { p_recap_id: a.recapId, p_visibility: a.visibility, p_expires_at: a.expiresAt, p_password: a.password, p_approved_keys: a.keys, p_approved_stats: a.stats }));
+      return r.data as string;
+    },
+    async listShareLinks() {
+      return (must(await sb.from("share_links").select("id, recap_id, slug, visibility, expires_at, revoked_at, view_count, created_at").order("created_at", { ascending: false })).data ?? []) as never;
+    },
+    async revokeShareLink(id) { must(await sb.from("share_links").update({ revoked_at: new Date().toISOString() }).eq("id", id)); },
+    async deleteShareLink(id) { must(await sb.from("share_links").delete().eq("id", id)); },
     async deleteMyCloudData() { must(await sb.rpc("delete_my_cloud_data")); },
     async setSyncMode(userId, mode) { must(await sb.from("user_settings").update({ sync_mode: mode, updated_at: new Date().toISOString() }).eq("user_id", userId)); },
   };

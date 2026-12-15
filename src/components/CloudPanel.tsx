@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { SharePanel } from "./SharePanel";
 import { GithubConnect } from "./GithubConnect";
 import { useAuth } from "@/lib/cloud/auth";
 import type { Mode } from "@/lib/cloud/config";
@@ -104,6 +105,7 @@ export function CloudPanel() {
           </div>
         </div>
       )}
+      {signedIn && <SharePanel />}
       {signedIn && <GithubConnect />}
       {status && <p role="status" className="text-sm">{status}</p>}
     </div>

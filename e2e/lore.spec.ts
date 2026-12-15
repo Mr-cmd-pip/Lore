@@ -188,3 +188,11 @@ test("callback and delete routes fail closed when accounts aren't configured", a
   expect((await request.post("/api/integrations/github/sync", { headers: { origin: "http://localhost:3100" } })).status()).toBe(501);
   expect((await request.post("/api/integrations/github/sync", { headers: { origin: "https://evil.example" } })).status()).toBe(403);
 });
+
+test("public share page shows a neutral not-available state for unknown links and never throws", async ({ page }) => {
+  await page.goto("/r/aaaaaaaaaaaaaaaaaaaaaaaa");
+  await expect(page.getByRole("heading", { name: /isn.t available/ })).toBeVisible();
+  await page.goto("/r/short");
+  await expect(page.getByRole("heading", { name: /isn.t available/ })).toBeVisible();
+  expect(await page.locator('meta[name="robots"]').getAttribute("content")).toMatch(/noindex/);
+});

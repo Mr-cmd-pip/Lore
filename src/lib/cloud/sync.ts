@@ -12,10 +12,16 @@ export interface RecapSnapshot {
 
 export interface CloudRecapRow { id: string; name: string; config: RecapConfig; stats: { sources: SourceData[] }; updated_at: string }
 
+export interface ShareLinkRow { id: string; recap_id: string; slug: string; visibility: string; expires_at: string | null; revoked_at: string | null; view_count: number; created_at: string }
+
 export interface CloudClient {
   upsertRecap(userId: string, snap: RecapSnapshot): Promise<void>;
   listRecaps(): Promise<CloudRecapRow[]>;
   listConnections(): Promise<{ provider: string; display_name: string | null; status: string; last_synced_at: string | null }[]>;
+  createShareLink(a: { recapId: string; visibility: "unlisted" | "public"; expiresAt: string | null; password: string | null; keys: string[]; stats: unknown }): Promise<string>;
+  listShareLinks(): Promise<ShareLinkRow[]>;
+  revokeShareLink(id: string): Promise<void>;
+  deleteShareLink(id: string): Promise<void>;
   deleteMyCloudData(): Promise<void>;
   setSyncMode(userId: string, mode: "private" | "account"): Promise<void>;
 }
