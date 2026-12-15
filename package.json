@@ -24,6 +24,7 @@
     "recharts": "^3.11.3"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/d3": "^7.4.3",

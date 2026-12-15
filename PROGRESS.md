@@ -14,7 +14,7 @@ Resume point for future sessions. Update at the end of every milestone.
 |---|---|---|
 | 0 | Baseline, Lore rebrand, CI, .env.example | done (ab95552) |
 | 1 | Parser depth, diagnostics, workers | done |
-| 2 | Supabase schema/migrations/RLS (local) | todo |
+| 2 | Supabase schema/migrations/RLS (local) | done |
 | 3 | Guest / account / private modes | todo |
 | 4 | Auth + GitHub OAuth | todo |
 | 5 | Public sharing | todo |
@@ -37,3 +37,9 @@ Resume point for future sessions. Update at the end of every milestone.
 - Web Worker (`lore.worker.ts`, `work.ts`): import pipeline and recap analytics run off-thread; analytics worker reads IndexedDB itself. Falls back to main thread.
 - Perf (vitest, 150k Spotify rows): see `large datasets` test; thresholds 8s parse / 8s analyze, actual well under.
 - NOT verified against real exports.
+
+## Milestone 2 notes (Supabase)
+- `supabase/migrations/20261216000000_init.sql`: 9 tables, RLS, column-level grants, `create_share_link`, `get_shared_recap`, `delete_my_cloud_data`.
+- Verified with 20 PGlite tests (`supabase/tests/rls.test.ts`); mutation-checked (disabling RLS makes 5 fail).
+- Docker daemon was not running, so `supabase start` is NOT yet verified. Docs in docs/SUPABASE.md.
+- Cloud stores derived stats only, never raw records.
