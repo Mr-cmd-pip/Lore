@@ -345,7 +345,7 @@ export function SummaryCard({ sources, period, kinds, ratio, animated = true, in
           );
         })}
       </div>
-      <div className="text-[3cqmin] font-semibold opacity-80">Your data. Your year. Your story.{live.length > 1 ? " Totals are per platform and never summed." : ""}</div>
+      <div className="text-[3cqmin] font-semibold opacity-80">Every moment adds to your story.{live.length > 1 ? " Totals are per platform and never summed." : ""}</div>
     </div>
   );
 }

@@ -90,3 +90,15 @@ describe("safety + dedupe", () => {
     expect(dedupe([r, { ...r }, { ...r, ts: 2 }], [r])).toMatchObject({ duplicates: 2, fresh: [{ ts: 2 }] });
   });
 });
+
+import { parseTs } from "../parsers/util";
+describe("parseTs is engine-safe", () => {
+  it("normalises the shapes Safari is strict about", () => {
+    expect(parseTs("2026-01-02")).toBe(Date.UTC(2026, 0, 2));
+    expect(parseTs("2023-01-31 12:00:00.123456+00:00")).toBe(Date.UTC(2023, 0, 31, 12, 0, 0, 123));
+    expect(parseTs("2023-01-31T12:00:00+0100")).toBe(Date.UTC(2023, 0, 31, 11, 0, 0));
+    expect(parseTs("2023-01-31 12:00")).toBe(Date.UTC(2023, 0, 31, 12, 0, 0));
+    expect(parseTs("2023-01-31T12:00:00Z")).toBe(Date.UTC(2023, 0, 31, 12, 0, 0));
+    expect(parseTs("garbage")).toBeNaN();
+  });
+});

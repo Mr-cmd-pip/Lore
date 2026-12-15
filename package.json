@@ -28,6 +28,7 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
@@ -43,8 +44,5 @@
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"
-  },
-  "overrides": {
-    "@babel/helpers": "7.29.19"
   }
 }

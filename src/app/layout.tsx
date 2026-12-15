@@ -9,8 +9,11 @@ const editorial = Fraunces({ variable: "--font-editorial", subsets: ["latin"], w
 const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"], weight: ["400", "700"] });
 
 export const metadata: Metadata = {
-  title: "Lore — Your data. Your year. Your story.",
-  description: "Turn the data you already own into a recap worth sharing. Parsed in your browser; nothing is uploaded.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  title: { default: "Lore: Your year, as lore.", template: "%s · Lore" },
+  description: "Turn the data you already own into a recap worth sharing. Parsed in your browser; raw data never leaves your device.",
+  openGraph: { title: "Lore: Your year, as lore.", description: "Every moment adds to your story.", type: "website", siteName: "Lore" },
+  twitter: { card: "summary_large_image", title: "Lore: Your year, as lore.", description: "Every moment adds to your story." },
 };
 export const viewport: Viewport = { themeColor: "#0c0c0d" };
 

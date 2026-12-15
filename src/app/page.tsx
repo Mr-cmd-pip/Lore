@@ -35,7 +35,7 @@ export default function Landing() {
           style={{ "--rw-bg": "var(--bg)", "--rw-fg": "var(--fg)", "--rw-a": "var(--accent)", "--rw-b": "#ff4fa3", "--rw-c": "#6c5cff" } as CSSProperties}>
           <div className="absolute inset-0 opacity-70"><Pattern variant="rings" seed="hero" progress={progress} /></div>
           <div className="relative z-10 max-w-5xl">
-            <Rise className="mb-6 flex items-center gap-3 text-sm font-semibold uppercase tracking-widest text-muted"><Logo className="size-5" />Your data. Your year. Your story.</Rise>
+            <Rise className="mb-6 flex items-center gap-3 text-sm font-semibold uppercase tracking-widest text-muted"><Logo className="size-5" />Every moment adds to your story.</Rise>
             <h1><Words className="display block text-[clamp(3.5rem,11vw,10rem)]" text="Your year, as lore." delay={0.1} /></h1>
             <Rise delay={0.9} className="mt-10 max-w-xl text-lg text-muted md:text-xl">Turn the Spotify, Discord and GitHub data you already own into a recap worth sharing. Counted from your files, parsed on your device, never invented.</Rise>
             <Rise delay={1.1} className="mt-8 flex flex-wrap gap-3">
@@ -102,9 +102,12 @@ export default function Landing() {
         </section>
 
         <section className="px-5 py-24 text-center md:px-10">
-          <h2 className="display mx-auto max-w-4xl text-[clamp(2.5rem,7vw,6rem)]">Your data. Your year. Your story.</h2>
+          <h2 className="display mx-auto max-w-4xl text-[clamp(2.5rem,7vw,6rem)]">Your year, as lore.</h2>
           <Link href="/import" className="btn btn-primary mt-10 h-12 px-8 text-base">Import your data</Link>
         </section>
+        <footer className="border-t border-line px-5 py-6 text-center text-sm text-muted md:px-10">
+          <Link href="/privacy" className="underline">Privacy</Link> · Raw data never leaves your device unless you choose to share derived stats.
+        </footer>
       </div>
     </LevelCtx.Provider>
   );

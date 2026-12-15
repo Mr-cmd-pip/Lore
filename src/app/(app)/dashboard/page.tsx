@@ -22,7 +22,7 @@ export default function Dashboard() {
   return (
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="text-4xl font-bold tracking-tight">Your Lore</h1><p className="mt-1 text-muted">Your data. Your year. Your story.</p></div>
+        <div><h1 className="text-4xl font-bold tracking-tight">Your Lore</h1><p className="mt-1 text-muted">Every moment adds to your story.</p></div>
         <Link href="/studio" className="btn btn-primary"><Icon name="spark" className="size-4" />Create Wrapped</Link>
       </div>
 

@@ -26,6 +26,8 @@ export function parseTs(s: unknown): number {
   if (typeof s === "number") return s;
   if (typeof s !== "string") return NaN;
   let t = s.trim().replace(" ", "T");
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) t += "T00:00:00"; // Safari rejects "2026-01-02Z"
+  t = t.replace(/(\.\d{3})\d+/, "$1"); // Safari is strict about fractional-second length
   if (!/(Z|[+-]\d\d:?\d\d)$/.test(t)) t += "Z";
-  return Date.parse(t);
+  return Date.parse(t.replace(/([+-]\d\d)(\d\d)$/, "$1:$2")); // "+0100" → "+01:00"
 }

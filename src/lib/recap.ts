@@ -29,7 +29,7 @@ export type PeriodSpec =
 
 export const PALETTES = {
   signal: { name: "Signal", bg: "#0B0B0C", fg: "#F4F1EA", a: "#C8FF3D", b: "#FF4FA3", c: "#6C5CFF" },
-  paper: { name: "Paper", bg: "#F1ECE2", fg: "#111111", a: "#FF4B2B", b: "#1F3BFF", c: "#FFC400" },
+  paper: { name: "Paper", bg: "#F1ECE2", fg: "#111111", a: "#E8401F", b: "#1F3BFF", c: "#FFC400" },
   ultraviolet: { name: "Ultraviolet", bg: "#3512D6", fg: "#FFFFFF", a: "#FFE14D", b: "#FF7AD9", c: "#0B0B0C" },
   tangerine: { name: "Tangerine", bg: "#FF6A1F", fg: "#140A05", a: "#FFF1D6", b: "#140A05", c: "#FFD23F" },
 } as const;

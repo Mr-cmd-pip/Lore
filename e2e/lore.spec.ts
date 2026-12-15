@@ -179,7 +179,7 @@ test("guest mode makes no Supabase requests while importing", async ({ page }) =
   page.on("request", (r) => hosts.push(new URL(r.url()).host));
   await importSpotify(page);
   await page.getByRole("button", { name: /Import 60 records/ }).click();
-  expect(hosts.filter((h) => !/localhost/.test(h))).toEqual([]);
+  expect(hosts.filter((h) => h && !/localhost/.test(h))).toEqual([]); // data:/blob: URLs have no host
 });
 
 test("callback and delete routes fail closed when accounts aren't configured", async ({ request }) => {
@@ -279,9 +279,10 @@ test("video export records a real file with progress and honest format", async (
   await expect(dlg.getByRole("progressbar", { name: "Recording progress" })).toBeVisible({ timeout: 60_000 });
   const link = dlg.getByRole("link", { name: "Download video" });
   await expect(link).toBeVisible({ timeout: 60_000 });
-  const href = (await link.getAttribute("href"))!;
-  const bytes = await page.evaluate(async (u) => (await (await fetch(u)).blob()).size, href);
-  expect(bytes).toBeGreaterThan(5_000);
+  const dl = page.waitForEvent("download");
+  await link.click();
+  const file = await (await dl).path();
+  expect((await import("node:fs")).statSync(file).size).toBeGreaterThan(5_000);
   expect(await link.getAttribute("download")).toMatch(/-square\.(webm|mp4)$/);
   expect((await dlg.textContent())!).toMatch(/Done: [\d.]+ MB (WEBM|MP4)/);
 });
@@ -303,4 +304,33 @@ test("video export can be cancelled, and unsupported browsers get a clear messag
   for (let i = 1; i < t2; i++) await page.keyboard.press("ArrowRight");
   await page.getByRole("button", { name: "Video", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Export video" })).toContainText(/video export isn.t available/);
+});
+
+test("security headers and CSP are served; app still works under CSP", async ({ page, request }) => {
+  const res = await request.get("/");
+  const h = res.headers();
+  expect(h["x-frame-options"]).toBe("DENY");
+  expect(h["x-content-type-options"]).toBe("nosniff");
+  expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(h["content-security-policy"]).toMatch(/frame-ancestors 'none'/);
+  expect(h["x-powered-by"]).toBeUndefined();
+  const violations: string[] = [];
+  page.on("console", (m) => { if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text()); });
+  await importSpotify(page);
+  await page.getByRole("button", { name: /Import 60 records/ }).click();
+  await page.goto("/wrapped/demo");
+  await expect(page.getByRole("progressbar").first()).toBeVisible();
+  await page.goto("/loreprint");
+  await expect(page.getByRole("img", { name: /Loreprint/ })).toBeVisible();
+  expect(violations).toEqual([]);
+});
+
+test("privacy page, sitemap, robots and OG image exist", async ({ page, request }) => {
+  await page.goto("/privacy");
+  await expect(page.getByRole("heading", { name: "Privacy", exact: true })).toBeVisible();
+  await expect(page.locator("#delete")).toBeVisible();
+  expect(await (await request.get("/sitemap.xml")).text()).toContain("/privacy");
+  expect(await (await request.get("/robots.txt")).text()).toMatch(/Disallow: \/r\//);
+  const og = await request.get("/opengraph-image");
+  expect(og.headers()["content-type"]).toBe("image/png");
 });
