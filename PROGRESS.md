@@ -16,7 +16,7 @@ Resume point for future sessions. Update at the end of every milestone.
 | 1 | Parser depth, diagnostics, workers | done |
 | 2 | Supabase schema/migrations/RLS (local) | done |
 | 3 | Guest / account / private modes | done |
-| 4a | Auth (email magic link, Google, GitHub sign-in) | code done, untested live (needs Supabase + OAuth apps) |
+| 4 | Auth + provider adapters + GitHub integration | code + unit tests done; NOT verified live (needs Supabase + OAuth apps) |
 | 4 | Auth + GitHub OAuth | todo |
 | 5 | Public sharing | todo |
 | 6 | Extra import formats | todo |
@@ -53,3 +53,10 @@ Resume point for future sessions. Update at the end of every milestone.
 - Routes: /login, /auth/callback (PKCE exchange, `safeNext` open-redirect guard), POST /api/account/delete (same-origin check, server-verified user, rate limit, service role).
 - Security helpers in `src/lib/security.ts` (sameOrigin, safeNext, rateLimit — in-memory, per-instance).
 - UNVERIFIED live: sign-in flows, sync against a real Supabase. Verified: gating, payload contents, helpers, fail-closed routes.
+
+## Milestone 4 notes (auth + GitHub integration)
+- Provider registry (`src/lib/providers`) states permissions, coverage, limits per provider; only GitHub is "available", Spotify/Discord are export-only (documented why).
+- GitHub flow: start/callback/sync/disconnect routes; AES-256-GCM token storage; state+PKCE cookie; same-origin checks; rate limits; fail-closed 501s (e2e covered).
+- Synced data: contribution-day records (unit: contributions) + account aggregates (commits/PRs/reviews/languages) shown in GitHub highlights, labelled by source.
+- Limits: GraphQL only returns counts per day/year (no commit timestamps); rate limit is per-instance memory.
+- Docs: docs/OAUTH.md (registration steps).

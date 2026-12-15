@@ -15,7 +15,7 @@ export function mergeAgg(list: (Aggregates | undefined)[]): Aggregates | undefin
     for (const a of live) for (const [k, n] of pick(a)) m.set(k, (m.get(k) ?? 0) + n);
     return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 100);
   };
-  return { words: sum((a) => a.words), emojis: sum((a) => a.emojis) };
+  return { words: sum((a) => a.words), emojis: sum((a) => a.emojis), github: live.find((a) => a.github)?.github };
 }
 
 export interface Loaded { records: Rec[]; label: string; unit: UnitSpec; aggregates?: Aggregates }

@@ -184,4 +184,7 @@ test("callback and delete routes fail closed when accounts aren't configured", a
   expect((await request.get("/auth/callback?code=x", { maxRedirects: 0 })).status()).toBe(307);
   const del = await request.post("/api/account/delete", { headers: { origin: "http://localhost:3100" } });
   expect(del.status()).toBe(501);
+  expect((await request.get("/api/integrations/github/start", { maxRedirects: 0 })).status()).toBe(501);
+  expect((await request.post("/api/integrations/github/sync", { headers: { origin: "http://localhost:3100" } })).status()).toBe(501);
+  expect((await request.post("/api/integrations/github/sync", { headers: { origin: "https://evil.example" } })).status()).toBe(403);
 });

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { GithubConnect } from "./GithubConnect";
 import { useAuth } from "@/lib/cloud/auth";
 import type { Mode } from "@/lib/cloud/config";
 import { describeSnapshot, pushRecaps, snapshotOf, syncableSources, type CloudRecapRow, type RecapSnapshot } from "@/lib/cloud/sync";
@@ -103,6 +104,7 @@ export function CloudPanel() {
           </div>
         </div>
       )}
+      {signedIn && <GithubConnect />}
       {status && <p role="status" className="text-sm">{status}</p>}
     </div>
   );

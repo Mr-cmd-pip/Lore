@@ -1,0 +1,53 @@
+import type { ProviderAdapter } from "./types";
+
+export const PROVIDERS: ProviderAdapter[] = [
+  {
+    id: "github",
+    label: "GitHub",
+    status: "available",
+    authorization: { method: "oauth2-pkce", authorizeUrl: "https://github.com/login/oauth/authorize", tokenUrl: "https://github.com/login/oauth/access_token", scopes: ["read:user"] },
+    permissions: ["Read your public profile", "Read your contribution counts (private contributions appear only as anonymous counts)", "No access to repository contents, issues or code"],
+    metrics: ["Real commit, pull-request, issue and review contribution counts", "Daily contribution calendar and streaks", "Commits per repository", "Repository primary languages"],
+    historicalCoverage: "Up to 5 calendar years per sync (GitHub's GraphQL API returns at most one year per query).",
+    sync: "On demand from Settings. Data is fetched by Lore's server and returned to your browser, which stores it locally.",
+    rateLimits: "GitHub GraphQL: 5,000 points/hour per user token. Lore limits syncs to 10 per hour per user.",
+    tokenRefresh: "OAuth App tokens do not expire unless expiring tokens are enabled in the app; if a refresh token is issued, it is stored encrypted and used.",
+    errors: "A 401 from GitHub marks the connection 'expired' and asks you to reconnect.",
+    disconnect: "Deletes the stored (encrypted) token and revokes the grant at GitHub.",
+    envVars: ["GITHUB_OAUTH_CLIENT_ID", "GITHUB_OAUTH_CLIENT_SECRET", "TOKEN_ENCRYPTION_KEY", "SUPABASE_SERVICE_ROLE_KEY", "NEXT_PUBLIC_SITE_URL"],
+  },
+  {
+    id: "spotify",
+    label: "Spotify",
+    status: "export-only",
+    authorization: { method: "none", scopes: [] },
+    permissions: [],
+    metrics: [],
+    historicalCoverage: "Spotify's Web API exposes only your most recent plays (a short window) and top-item summaries, not your listening history.",
+    sync: "Not offered.",
+    rateLimits: "n/a",
+    tokenRefresh: "n/a",
+    errors: "n/a",
+    disconnect: "n/a",
+    recommendExport: "Request your Extended streaming history from Spotify's Privacy page and import it. It contains full history with timestamps, albums and skips. Spotify also restricts who can use its API; confirm current access terms at developer.spotify.com before relying on a direct connection.",
+    envVars: [],
+  },
+  {
+    id: "discord",
+    label: "Discord",
+    status: "export-only",
+    authorization: { method: "none", scopes: [] },
+    permissions: [],
+    metrics: [],
+    historicalCoverage: "Discord's official OAuth2 scopes (identify, guilds) don't provide your message history.",
+    sync: "Not offered.",
+    rateLimits: "n/a",
+    tokenRefresh: "n/a",
+    errors: "n/a",
+    disconnect: "n/a",
+    recommendExport: "Use Settings → Data & Privacy → Request all my data, then import the ZIP. Lore never uses user tokens, self-bots, session cookies or unofficial endpoints.",
+    envVars: [],
+  },
+];
+
+export const provider = (id: string) => PROVIDERS.find((p) => p.id === id);

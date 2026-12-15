@@ -15,6 +15,7 @@ export interface CloudRecapRow { id: string; name: string; config: RecapConfig; 
 export interface CloudClient {
   upsertRecap(userId: string, snap: RecapSnapshot): Promise<void>;
   listRecaps(): Promise<CloudRecapRow[]>;
+  listConnections(): Promise<{ provider: string; display_name: string | null; status: string; last_synced_at: string | null }[]>;
   deleteMyCloudData(): Promise<void>;
   setSyncMode(userId: string, mode: "private" | "account"): Promise<void>;
 }

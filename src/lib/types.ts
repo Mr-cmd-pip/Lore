@@ -19,6 +19,8 @@ export interface Aggregates {
   /** Counts only. Message text is read in memory at import and never stored. */
   words: [string, number][];
   emojis: [string, number][];
+  /** From a connected GitHub account (GraphQL): real totals that public event data cannot provide. */
+  github?: { commits: number; pullRequests: number; reviews: number; languages: [string, number][]; repos: [string, number][] };
 }
 
 export interface FileDiag {

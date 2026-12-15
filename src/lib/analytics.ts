@@ -12,6 +12,8 @@ export interface Extras {
   languages: Ranked[];
   /** Commit counts exist only for pushes whose payload reported them. */
   commits?: { total: number; pushesCounted: number; pushes: number };
+  /** Present only for a connected GitHub account. */
+  github?: NonNullable<Aggregates["github"]>;
   kinds: { kind: string; label: string; count: number }[];
   firstTs?: number;
   lastTs?: number;
@@ -257,6 +259,7 @@ export function analyze(all: Rec[], o: AnalyzeOpts): Stats {
       topAlbums, replays, languages,
       skipRate: skipSeen ? { rate: skipTrue / skipSeen, of: skipSeen } : undefined,
       commits: pushes ? { total: commits, pushesCounted, pushes } : undefined,
+      github: o.aggregates?.github,
       kinds: [...kinds].map(([kind, v]) => ({ kind, label: v.label, count: v.count })).sort((a, b) => b.count - a.count),
       firstTs: rows[0].r.ts, lastTs: rows[rows.length - 1].r.ts,
       yearly: [...byYear].sort((a, b) => a[0].localeCompare(b[0])).map(([year, value]) => ({ year, value })),

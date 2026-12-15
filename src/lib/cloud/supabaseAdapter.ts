@@ -18,6 +18,10 @@ export function supabaseAdapter(sb: SupabaseClient): CloudClient {
       const r = must(await sb.from("recaps").select("id, name, config, stats, updated_at").order("updated_at", { ascending: false }));
       return (r.data ?? []) as never;
     },
+    async listConnections() {
+      const r = must(await sb.from("connected_accounts").select("provider, display_name, status, last_synced_at"));
+      return r.data ?? [];
+    },
     async deleteMyCloudData() { must(await sb.rpc("delete_my_cloud_data")); },
     async setSyncMode(userId, mode) { must(await sb.from("user_settings").update({ sync_mode: mode, updated_at: new Date().toISOString() }).eq("user_id", userId)); },
   };
