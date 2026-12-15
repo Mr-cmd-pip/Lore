@@ -12,7 +12,10 @@ export function useRecap(cfg: RecapConfig | undefined) {
   useEffect(() => {
     if (!cfg || !ready) return;
     let dead = false;
-    sourcesInWorker(cfg, datasets).then((r) => { if (!dead) setSources(r); });
+    sourcesInWorker(cfg, datasets).then((r) => {
+      // a recap pulled from the cloud carries derived stats, so it stays viewable on a device without the raw data
+      if (!dead) setSources(cfg.snapshot && r.every((s) => s.stats.empty) ? cfg.snapshot : r);
+    });
     return () => { dead = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ready, datasets]);

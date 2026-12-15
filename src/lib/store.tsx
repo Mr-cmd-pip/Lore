@@ -2,6 +2,7 @@
 import { clear, del, set } from "idb-keyval";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { db, loadSource as loadFrom, read } from "./records";
+import type { Mode } from "./cloud/config";
 import type { RecapConfig } from "./recap";
 import type { Aggregates, Dataset, ImportLog, PlatformId, Rec, UnitSpec } from "./types";
 
@@ -20,6 +21,8 @@ interface Ctx {
   removeRecap(id: string): Promise<void>;
   wipe(): Promise<void>;
   /** Days to keep imported datasets; 0 = keep until deleted. */
+  mode: Mode;
+  setMode(m: Mode): Promise<void>;
   retentionDays: number;
   setRetentionDays(n: number): Promise<void>;
 }
@@ -36,9 +39,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [logs, setLogs] = useState<ImportLog[]>([]);
   const [recaps, setRecaps] = useState<RecapConfig[]>([]);
   const [retentionDays, setRetention] = useState(0);
+  const [mode, setModeState] = useState<Mode>("guest");
 
   useEffect(() => {
-    Promise.all([read<Dataset[]>("datasets", []), read<ImportLog[]>("logs", []), read<RecapConfig[]>("recaps", []), read<number>("retentionDays", 0)]).then(async ([d, l, r, days]) => {
+    Promise.all([read<Dataset[]>("datasets", []), read<ImportLog[]>("logs", []), read<RecapConfig[]>("recaps", []), read<number>("retentionDays", 0), read<Mode>("mode", "guest")]).then(async ([d, l, r, days, m]) => {
       let keep = d;
       if (days > 0) { // retention: expired datasets are deleted for real, records included
         const cutoff = Date.now() - days * 864e5;
@@ -49,10 +53,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           await write("datasets", keep);
         }
       }
-      setDatasets(keep); setLogs(l); setRecaps(r); setRetention(days); setReady(true);
+      setDatasets(keep); setLogs(l); setRecaps(r); setRetention(days); setModeState(m); setReady(true);
     });
   }, []);
 
+  const setMode = useCallback(async (m: Mode) => { setModeState(m); await write("mode", m); }, []);
   const setRetentionDays = useCallback(async (n: number) => { await write("retentionDays", n); setRetention(n); }, []);
 
   const recordsFor = useCallback(async (platform: PlatformId) => {
@@ -99,9 +104,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const wipe = useCallback(async () => {
     if (db) await clear(db);
-    setDatasets([]); setLogs([]); setRecaps([]); setRetention(0);
+    setDatasets([]); setLogs([]); setRecaps([]); setRetention(0); setModeState("guest");
   }, []);
 
-  const value = useMemo(() => ({ ready, datasets, logs, recaps, recordsFor, loadSource, addImport, removeDataset, saveRecap, removeRecap, wipe, retentionDays, setRetentionDays }), [ready, datasets, logs, recaps, recordsFor, loadSource, addImport, removeDataset, saveRecap, removeRecap, wipe, retentionDays, setRetentionDays]);
+  const value = useMemo(() => ({ ready, datasets, logs, recaps, recordsFor, loadSource, addImport, removeDataset, saveRecap, removeRecap, wipe, retentionDays, setRetentionDays, mode, setMode }), [ready, datasets, logs, recaps, recordsFor, loadSource, addImport, removeDataset, saveRecap, removeRecap, wipe, retentionDays, setRetentionDays, mode, setMode]);
   return <C.Provider value={value}>{children}</C.Provider>;
 }

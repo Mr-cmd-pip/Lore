@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { AuthProvider } from "@/lib/cloud/auth";
 import { StoreProvider } from "@/lib/store";
 import "./globals.css";
 
@@ -19,7 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning className={`${grotesk.variable} ${editorial.variable} ${mono.variable}`}>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
-      <body className="min-h-dvh"><StoreProvider>{children}</StoreProvider></body>
+      <body className="min-h-dvh"><StoreProvider><AuthProvider>{children}</AuthProvider></StoreProvider></body>
     </html>
   );
 }

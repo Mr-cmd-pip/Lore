@@ -15,7 +15,8 @@ Resume point for future sessions. Update at the end of every milestone.
 | 0 | Baseline, Lore rebrand, CI, .env.example | done (ab95552) |
 | 1 | Parser depth, diagnostics, workers | done |
 | 2 | Supabase schema/migrations/RLS (local) | done |
-| 3 | Guest / account / private modes | todo |
+| 3 | Guest / account / private modes | done |
+| 4a | Auth (email magic link, Google, GitHub sign-in) | code done, untested live (needs Supabase + OAuth apps) |
 | 4 | Auth + GitHub OAuth | todo |
 | 5 | Public sharing | todo |
 | 6 | Extra import formats | todo |
@@ -43,3 +44,12 @@ Resume point for future sessions. Update at the end of every milestone.
 - Verified with 20 PGlite tests (`supabase/tests/rls.test.ts`); mutation-checked (disabling RLS makes 5 fail).
 - Docker daemon was not running, so `supabase start` is NOT yet verified. Docs in docs/SUPABASE.md.
 - Cloud stores derived stats only, never raw records.
+
+## Milestone 3 notes (modes + auth scaffolding)
+- Modes live in IDB (`mode`): guest (default) | private (hard-blocks all cloud calls incl. sign-in) | account (requires config + sign-in).
+- `src/lib/cloud/`: config gate (`cloudAllowed`, `mayUpload`), sync (consent-based, derived stats only, demo never), supabase adapter, browser/server clients, AuthProvider.
+- No auto-upload of anything, ever. Sync UI lists recaps with a per-recap "what will be sent" description.
+- Pulled cloud recaps carry `snapshot` (derived SourceData) so they can be viewed without raw data.
+- Routes: /login, /auth/callback (PKCE exchange, `safeNext` open-redirect guard), POST /api/account/delete (same-origin check, server-verified user, rate limit, service role).
+- Security helpers in `src/lib/security.ts` (sameOrigin, safeNext, rateLimit — in-memory, per-instance).
+- UNVERIFIED live: sign-in flows, sync against a real Supabase. Verified: gating, payload contents, helpers, fail-closed routes.

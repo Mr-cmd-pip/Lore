@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { CloudPanel } from "@/components/CloudPanel";
 import { ThemeToggle } from "@/components/ui";
 import { fmtNumber } from "@/lib/format";
 import { useStore } from "@/lib/store";
@@ -15,9 +16,10 @@ export default function SettingsPage() {
 
       <Section title="Appearance"><ThemeToggle /></Section>
 
-      <Section title="Account & connected platforms">
-        <p className="text-muted">Lore has no account system: there is no sign-in and no server-side copy of anything. Your data lives only in this browser&apos;s local database, so clearing site data or switching browsers starts fresh.</p>
-        <p className="mt-2 text-muted">Platform connections use data you import yourself (and, for GitHub, public events fetched directly from GitHub with no login). OAuth sign-in to Spotify, Discord or GitHub needs developer credentials and a backend, which this build doesn&apos;t include. See the README.</p>
+      <Section title="Storage mode & account"><CloudPanel /></Section>
+
+      <Section title="Connected platforms">
+        <p className="text-muted">Platform activity comes from files you import (and, for GitHub, public events fetched directly from GitHub with no login). Direct integrations need an account and server credentials; until they&apos;re enabled on this deployment, use the official export for each platform. Lore never asks for platform passwords.</p>
       </Section>
 
       <Section title="Data retention">

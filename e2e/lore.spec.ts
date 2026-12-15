@@ -150,3 +150,38 @@ test("preview reports layout and data quality", async ({ page }) => {
   await expect(page.getByText(/Layout:/)).toContainText("spotify-extended");
   await expect(page.getByText(/Data quality:/)).toContainText("good");
 });
+
+test("modes: guest by default, account unavailable without Supabase, private mode persists", async ({ page }) => {
+  await page.goto("/settings");
+  await expect(page.getByRole("radio", { name: /^Guest/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^Account/ })).toBeDisabled();
+  await expect(page.getByText(/no Supabase project configured/).first()).toBeVisible();
+  await page.getByRole("radio", { name: /^Private/ }).check();
+  await expect.poll(() => page.evaluate(() => new Promise((res) => {
+    const r = indexedDB.open("rewind");
+    r.onsuccess = () => { const g = r.result.transaction("kv").objectStore("kv").get("mode"); g.onsuccess = () => res(g.result); };
+  }))).toBe("private");
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /^Private/ })).toBeChecked();
+});
+
+test("login page explains itself and keeps guest mode one click away", async ({ page }) => {
+  await page.goto("/login");
+  await expect(page.getByText(/Accounts aren.t enabled on this deployment/)).toBeVisible();
+  await page.getByRole("link", { name: "Continue as guest" }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+});
+
+test("guest mode makes no Supabase requests while importing", async ({ page }) => {
+  const hosts: string[] = [];
+  page.on("request", (r) => hosts.push(new URL(r.url()).host));
+  await importSpotify(page);
+  await page.getByRole("button", { name: /Import 60 records/ }).click();
+  expect(hosts.filter((h) => !/localhost/.test(h))).toEqual([]);
+});
+
+test("callback and delete routes fail closed when accounts aren't configured", async ({ request }) => {
+  expect((await request.get("/auth/callback?code=x", { maxRedirects: 0 })).status()).toBe(307);
+  const del = await request.post("/api/account/delete", { headers: { origin: "http://localhost:3100" } });
+  expect(del.status()).toBe(501);
+});

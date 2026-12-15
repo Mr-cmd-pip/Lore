@@ -54,6 +54,8 @@ export interface RecapConfig {
   order: SlideKind[];
   hidden: SlideKind[];
   tz: string;
+  /** Present on recaps pulled from the cloud: derived stats so they can be viewed without the raw data. */
+  snapshot?: SourceData[];
 }
 
 export const browserTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
