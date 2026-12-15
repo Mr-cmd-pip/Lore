@@ -89,3 +89,10 @@ Resume point for future sessions. Update at the end of every milestone.
 ## Milestone 9 notes (video export)
 - `VideoExport` + `video.ts`: still slides + push-in + cross-fade, 3 shapes, 1–8 s/slide, progress, cancel, feature detection, extension from the real recorded mimeType. docs/EXPORT.md.
 - e2e records a real file in Chromium (>5 KB, honest extension). Firefox/WebKit not yet run (M10).
+
+## Next session: viewer upgrades + platform highlights (planned, nothing built yet)
+1. analytics: add `extras.daily` (last ~371 days, non-zero days) and `extras.longest` (largest single record + day).
+2. highlights.ts: sections for chatgpt / youtube / netflix / letterboxd / strava (counts only; no chat text).
+3. slides: new `calendar` heatmap kind (add to SlideKind, KINDS, BODY map in Viewer.tsx); per-platform intro line + pattern; animated ranking (re-order via layout); milestone reveals (ring burst, latest emphasised).
+4. Viewer: persistent morphing backdrop that moves per slide index (static under reduced motion).
+5. Tests: unit for new extras/highlights, e2e for calendar slide + reduced motion; re-run all 4 browser projects.
