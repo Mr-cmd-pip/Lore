@@ -3,6 +3,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } fr
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildSlides, resolvePeriod, type RecapConfig, type SlideKind, type SourceData } from "@/lib/recap";
 import { downloadPng, FORMATS, type FormatId } from "./export";
+import { VideoExport } from "./VideoExport";
 import { LevelCtx } from "./motion";
 import { ArchetypeSlide, DiscoverSlide, EvolutionSlide, HighlightsSlide, IntroSlide, MilestonesSlide, OverviewSlide, PeakSlide, SlideProps, Stage, StreakSlide, SummaryCard, TopSlide, TotalSlide } from "./slides";
 
@@ -27,6 +28,8 @@ export function Viewer({ cfg, sources, onClose, embedded = false }: { cfg: Recap
   const [nav, setNav] = useState({ axis: "x" as "x" | "y", sign: 1 });
   const [paused, setPaused] = useState(!!reduced); // reduced motion: manual advance, no auto-play
   const [exportFmt, setExportFmt] = useState<FormatId | null>(null);
+  const [videoOpen, setVideoOpen] = useState(false);
+  const still = useMotionValue(1); // slides rendered for video sit at their final state
   const progress = useMotionValue(0);
   const last = index === slides.length - 1;
   const root = useRef<HTMLDivElement>(null);
@@ -148,10 +151,23 @@ export function Viewer({ cfg, sources, onClose, embedded = false }: { cfg: Recap
               {(Object.keys(FORMATS) as FormatId[]).map((f) => (
                 <button key={f} className="rounded-full border-[0.3cqw] border-current px-[3cqw] py-[1.2cqw] disabled:opacity-50" disabled={!!exportFmt} onClick={() => setExportFmt(f)}>PNG · {FORMATS[f].label}</button>
               ))}
+              <button className="rounded-full border-[0.3cqw] border-current px-[3cqw] py-[1.2cqw]" onClick={() => setVideoOpen(true)}>Video</button>
               <button className="rounded-full border-[0.3cqw] border-current px-[3cqw] py-[1.2cqw]" onClick={() => window.print()}>PDF</button>
             </div>
           )}
         </Stage>
+
+        {videoOpen && (
+          <VideoExport cfg={cfg} count={slides.length} name={`lore-${period.replace(/\s+/g, "-").toLowerCase()}`} onClose={() => setVideoOpen(false)}
+            render={(i) => {
+              const sl = slides[i], s2 = live.find((s) => s.key === sl.source) ?? live[0], c2 = { all: live, cfg, period, progress: still };
+              if (sl.kind === "intro") return <IntroSlide {...c2} />;
+              if (sl.kind === "overview") return <OverviewSlide {...c2} />;
+              if (sl.kind === "summary") return <SummaryCard sources={live} cfg={cfg} period={period} kinds={kinds} ratio={9 / 16} inset />;
+              const B = BODY[sl.kind] as React.ComponentType<SlideProps>;
+              return <B {...c2} s={s2} />;
+            }} />
+        )}
 
         {exportFmt && (
           <div aria-hidden style={{ position: "fixed", left: -99999, top: 0, width: FORMATS[exportFmt].w, height: FORMATS[exportFmt].h }}>

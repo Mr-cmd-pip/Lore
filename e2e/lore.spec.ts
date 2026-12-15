@@ -263,3 +263,44 @@ test("Loreprint is deterministic and downloads a PNG", async ({ page }) => {
   await page.getByRole("button", { name: "Download PNG" }).click();
   expect((await dl).suggestedFilename()).toBe("loreprint-2026-1080.png");
 });
+
+test("video export records a real file with progress and honest format", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/wrapped/demo");
+  const bar = page.getByRole("progressbar").first();
+  const total = Number(await bar.getAttribute("aria-valuemax"));
+  for (let i = 1; i < total; i++) await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "Video", exact: true }).click();
+  const dlg = page.getByRole("dialog", { name: "Export video" });
+  await expect(dlg).toContainText(/Your browser will produce a (WebM|MP4) file/);
+  await dlg.getByLabel("Seconds per slide").selectOption("1");
+  await dlg.getByLabel("Shape").selectOption("square");
+  await dlg.getByRole("button", { name: "Start" }).click();
+  await expect(dlg.getByRole("progressbar", { name: "Recording progress" })).toBeVisible({ timeout: 60_000 });
+  const link = dlg.getByRole("link", { name: "Download video" });
+  await expect(link).toBeVisible({ timeout: 60_000 });
+  const href = (await link.getAttribute("href"))!;
+  const bytes = await page.evaluate(async (u) => (await (await fetch(u)).blob()).size, href);
+  expect(bytes).toBeGreaterThan(5_000);
+  expect(await link.getAttribute("download")).toMatch(/-square\.(webm|mp4)$/);
+  expect((await dlg.textContent())!).toMatch(/Done: [\d.]+ MB (WEBM|MP4)/);
+});
+
+test("video export can be cancelled, and unsupported browsers get a clear message", async ({ page }) => {
+  await page.goto("/wrapped/demo");
+  const total = Number(await page.getByRole("progressbar").first().getAttribute("aria-valuemax"));
+  for (let i = 1; i < total; i++) await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "Video", exact: true }).click();
+  const dlg = page.getByRole("dialog", { name: "Export video" });
+  await dlg.getByRole("button", { name: "Start" }).click();
+  await dlg.getByRole("button", { name: "Cancel" }).click();
+  await expect(dlg.getByRole("button", { name: "Start" })).toBeVisible();
+  await expect(dlg.getByRole("link", { name: "Download video" })).toHaveCount(0);
+  await dlg.getByRole("button", { name: "Close" }).click();
+  await page.addInitScript(() => { Object.defineProperty(window, "MediaRecorder", { value: undefined }); });
+  await page.reload();
+  const t2 = Number(await page.getByRole("progressbar").first().getAttribute("aria-valuemax"));
+  for (let i = 1; i < t2; i++) await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "Video", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Export video" })).toContainText(/video export isn.t available/);
+});

@@ -22,7 +22,7 @@ Resume point for future sessions. Update at the end of every milestone.
 | 6 | Extra import formats | done |
 | 7 | More platforms (ChatGPT first) | partial: 5 of 10 platforms (Documented, not Verified) |
 | 8 | Recap experience (Life Lore, Loreprint, Identity, Timeline, Lore vs Lore) | partial: signature features done, viewer polish not done |
-| 9 | Export (video) | todo |
+| 9 | Export (video) | done (MediaRecorder; WebCodecs not built) |
 | 10 | Security audit, QA, deployment prep | todo |
 
 ## Blockers / needs from user
@@ -85,3 +85,7 @@ Resume point for future sessions. Update at the end of every milestone.
 - Pages: /life (Life Lore: per-source cards in own units, traits, timeline), /compare, /loreprint (custom colours, 1080/2160/4320 PNG via canvas).
 - NOT done: platform-specific intro slides, calendar heatmap, animated rankings, milestone reveals, morphing backgrounds in the viewer; Loreprint inside the recap viewer; Life Lore as a slide (the existing overview slide stays per-source).
 - Life Lore does not compute a combined "days active across platforms" (stats don't carry day sets); it shows per-source values only.
+
+## Milestone 9 notes (video export)
+- `VideoExport` + `video.ts`: still slides + push-in + cross-fade, 3 shapes, 1–8 s/slide, progress, cancel, feature detection, extension from the real recorded mimeType. docs/EXPORT.md.
+- e2e records a real file in Chromium (>5 KB, honest extension). Firefox/WebKit not yet run (M10).
