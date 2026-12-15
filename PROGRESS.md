@@ -23,7 +23,7 @@ Resume point for future sessions. Update at the end of every milestone.
 | 7 | More platforms (ChatGPT first) | partial: 5 of 10 platforms (Documented, not Verified) |
 | 8 | Recap experience (Life Lore, Loreprint, Identity, Timeline, Lore vs Lore) | partial: signature features done, viewer polish not done |
 | 9 | Export (video) | done (MediaRecorder; WebCodecs not built) |
-| 10 | Security audit, QA, deployment prep | todo |
+| 10 | Security audit, QA, deployment prep | done (see REPORT.md) |
 
 ## Blockers / needs from user
 - Real Spotify + Discord exports for compatibility verification.
