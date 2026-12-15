@@ -20,5 +20,5 @@ export function parseCustom(f: FileEntry, m: Mapping): ParseResult {
     if (!Number.isFinite(ts) || !Number.isFinite(value)) { skipped++; continue; }
     records.push({ platform: "custom", ts, kind: "row", entity: (m.entity && row[m.entity]?.trim()) || "All", value });
   }
-  return { records, skipped, warnings: [] };
+  return { records, skipped, warnings: [], schema: "custom-csv", missing: {}, files: [{ name: f.name, used: true, rows: records.length }] };
 }

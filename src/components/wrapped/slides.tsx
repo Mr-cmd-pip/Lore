@@ -4,6 +4,7 @@ import { motion, type MotionValue } from "motion/react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ARCHETYPE_RULES } from "@/lib/analytics";
 import { fmtDay, fmtMonth, fmtNumber, fmtShort, statNumber } from "@/lib/format";
+import { highlights } from "@/lib/highlights";
 import { PALETTES, type RecapConfig, type SlideKind, type SourceData } from "@/lib/recap";
 import { PLATFORMS } from "@/lib/platforms";
 import { Counter, MorphShape, Pattern, Rise, useLevel, Words, type Variant } from "./motion";
@@ -153,6 +154,30 @@ export function TopSlide({ s, cfg, period, progress }: SlideProps) {
       <Rise delay={1.2} className="mt-auto text-[3.4cqw] opacity-80">
         {s.stats.topItems[0] ? `Top ${PLATFORMS[s.platform].itemNoun.replace(/s$/, "")}: ${s.stats.topItems[0].name}${s.stats.topItems[0].sub ? ` — ${s.stats.topItems[0].sub}` : ""} · ` : ""}{fmtNumber(s.stats.distinctEntities)} {PLATFORMS[s.platform].entityNoun} in total
       </Rise>
+    </Frame>
+  );
+}
+
+export function HighlightsSlide({ s, cfg, period, progress }: SlideProps) {
+  const secs = highlights(s);
+  return (
+    <Frame kind="highlights" seed={s.key + "h"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <Words className="display mt-[6cqw] block text-[12cqw]" text="The details" delay={0.1} />
+      <div className="mt-[7cqw] flex flex-col gap-[5.5cqw]">
+        {secs.map((sec, i) => (
+          <Rise key={sec.title} delay={0.4 + i * 0.18}>
+            <div className="text-[3.4cqw] font-semibold uppercase tracking-widest opacity-70">{sec.title}</div>
+            {sec.rows.map((r) => (
+              <div key={r.k} className="mt-[1cqw] flex items-baseline justify-between gap-[3cqw] border-b border-current/20 pb-[1cqw]">
+                <span className="min-w-0 truncate text-[5cqw] font-bold">{r.k}</span>
+                <span className="shrink-0 text-[4.2cqw]" style={{ color: "var(--rw-a)" }}>{r.v}</span>
+              </div>
+            ))}
+            {sec.note && <div className="mt-[1.2cqw] text-[3cqw] leading-snug opacity-75">{sec.note}</div>}
+          </Rise>
+        ))}
+      </div>
     </Frame>
   );
 }

@@ -1,14 +1,17 @@
 import { demoRecords } from "./demo";
+import type { Aggregates } from "./types";
 import { analyze, type Period, type Stats } from "./analytics";
 import { fmtDay } from "./format";
+import { hasHighlights } from "./highlights";
 import { PLATFORMS } from "./platforms";
 import type { PlatformId, Rec, UnitSpec } from "./types";
 
-export type SlideKind = "total" | "peak" | "top" | "streak" | "discover" | "evolution" | "archetype" | "milestones";
+export type SlideKind = "total" | "peak" | "top" | "highlights" | "streak" | "discover" | "evolution" | "archetype" | "milestones";
 export const KINDS: { id: SlideKind; label: string; reveals: string }[] = [
   { id: "total", label: "Total activity", reveals: "your overall total for the period" },
   { id: "peak", label: "Peak day, week & month", reveals: "the dates you were most active" },
   { id: "top", label: "Top five", reveals: "your top artists / servers / repositories by name" },
+  { id: "highlights", label: "Platform highlights", reveals: "platform extras such as albums, replays, first/last message dates, activity types" },
   { id: "streak", label: "Longest streak", reveals: "your longest run of consecutive active days" },
   { id: "discover", label: "Patterns", reveals: "your busiest hours and weekdays" },
   { id: "evolution", label: "Evolution", reveals: "your month-by-month activity" },
@@ -92,23 +95,24 @@ export interface SourceData {
 
 export const DEMO_NOW = Date.UTC(2026, 11, 15);
 
-export function buildSource(key: string, records: Rec[], cfg: RecapConfig, meta?: { label: string; unit: UnitSpec }): SourceData {
+export function buildSource(key: string, records: Rec[], cfg: RecapConfig, meta?: { label: string; unit: UnitSpec; aggregates?: Aggregates }): SourceData {
   const demo = key.startsWith("demo:");
   const platform = (demo ? key.slice(5) : key.split(":")[0]) as PlatformId;
   const pm = PLATFORMS[platform];
   const unit = meta?.unit ?? pm.unit;
-  const stats = analyze(records, { tz: cfg.tz, unit, period: resolvePeriod(cfg.period).period, steps: pm.steps, now: demo ? DEMO_NOW : undefined });
+  const stats = analyze(records, { tz: cfg.tz, unit, period: resolvePeriod(cfg.period).period, steps: pm.steps, aggregates: meta?.aggregates, now: demo ? DEMO_NOW : undefined });
   return { key, platform, label: meta?.label ?? pm.label, accent: pm.accent, unit, demo, stats };
 }
 
 export interface Slide { id: string; kind: "intro" | "overview" | "summary" | SlideKind; source?: string }
 
 export function buildSlides(cfg: RecapConfig, sources: SourceData[]): Slide[] {
-  const kinds = cfg.order.filter((k) => !cfg.hidden.includes(k));
+  const kinds = [...cfg.order, ...DEFAULT_ORDER.filter((k) => !cfg.order.includes(k))].filter((k) => !cfg.hidden.includes(k));
   const live = sources.filter((s) => !s.stats.empty);
   const out: Slide[] = [{ id: "intro", kind: "intro" }];
   if (live.length > 1) out.push({ id: "overview", kind: "overview" });
   for (const s of live) for (const k of kinds) {
+    if (k === "highlights" && !hasHighlights(s)) continue;
     if (k === "milestones" && s.stats.milestones.length < 2) continue; // nothing beyond "first activity" to show
     out.push({ id: `${s.key}:${k}`, kind: k, source: s.key });
   }
@@ -130,4 +134,9 @@ export function sourceLabel(key: string): string {
 
 export function demoSources(cfg: RecapConfig): SourceData[] {
   return cfg.sources.map((k) => buildSource(k, demoRecords(k.slice(5) as "spotify"), cfg));
+}
+
+/** Older saved recaps predate newer slide kinds; make them editable. */
+export function normalize(cfg: RecapConfig): RecapConfig {
+  return { ...cfg, order: [...cfg.order, ...DEFAULT_ORDER.filter((k) => !cfg.order.includes(k))] };
 }

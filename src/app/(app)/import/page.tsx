@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { dedupe, ImportError, readFiles } from "@/lib/files";
+import { dedupe, ImportError } from "@/lib/files";
+import type { Quality } from "@/lib/diagnostics";
+import { importInWorker } from "@/lib/work";
+import type { JobOutput } from "@/lib/importJob";
 import { fmtDay, fmtNumber, fmtShort } from "@/lib/format";
-import { parseFiles } from "@/lib/parsers";
 import { csvColumns, parseCustom } from "@/lib/parsers/custom";
 import { fetchGithubEvents } from "@/lib/parsers/github";
 import { PLATFORMS, SUPPORTED } from "@/lib/platforms";
@@ -12,7 +14,7 @@ import type { Dataset, FileEntry, ParseResult, PlatformId, Rec, UnitSpec } from 
 import { Icon } from "@/components/ui";
 import { DatasetList, HistoryList } from "@/components/Lists";
 
-interface Pending { platform: PlatformId; label: string; unit: UnitSpec; files: string[]; fresh: Rec[]; duplicates: number; result: ParseResult; source: Dataset["source"]; detected: boolean }
+interface Pending { platform: PlatformId; label: string; unit: UnitSpec; files: string[]; fresh: Rec[]; duplicates: number; result: ParseResult; source: Dataset["source"]; detected: boolean; quality?: Quality }
 
 export default function ImportPage() {
   const { recordsFor, addImport } = useStore();
@@ -22,63 +24,63 @@ export default function ImportPage() {
   const [mapping, setMapping] = useState<{ file: FileEntry; columns: string[]; sample: Record<string, string>[] } | null>(null);
   const [map, setMap] = useState({ ts: "", entity: "", value: "", noun: "rows" });
   const [gh, setGh] = useState("");
+  const [countWords, setCountWords] = useState(false);
+  const [fp, setFp] = useState("");
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
-  const stage = async (platform: PlatformId, result: ParseResult, files: string[], source: Dataset["source"], detected: boolean, unit = PLATFORMS[platform].unit, label = PLATFORMS[platform].label) => {
+  const stage = async (platform: PlatformId, result: ParseResult, files: string[], source: Dataset["source"], detected: boolean, q: Quality | undefined, unit = PLATFORMS[platform].unit, label = PLATFORMS[platform].label) => {
     const { fresh, duplicates } = dedupe(result.records, await recordsFor(platform));
-    setPending({ platform, label, unit, files, fresh, duplicates, result, source, detected });
+    setPending({ platform, label, unit, files, fresh, duplicates, result, source, detected, quality: q });
   };
 
-  const handleEntries = async (entries: FileEntry[], source: Dataset["source"]) => {
-    const parsed = parseFiles(entries);
-    const names = entries.map((e) => e.name);
-    if (parsed) {
-      if (!parsed.result.records.length) throw new ImportError(`This looks like ${PLATFORMS[parsed.platform].label} data, but no usable records were found (${parsed.result.skipped} rows skipped).`);
-      return stage(parsed.platform, parsed.result, names, source, true);
+  const handleOut = async (out: JobOutput, source: Dataset["source"]) => {
+    if (out.kind === "error") throw new ImportError(out.message);
+    if (out.kind === "parsed") {
+      if (!out.result.records.length) throw new ImportError(`This looks like ${PLATFORMS[out.platform].label} data, but no usable records were found (${out.result.skipped} rows skipped).`);
+      return stage(out.platform, out.result, out.names, source, true, out.quality);
     }
-    const csv = entries.find((e) => /\.csv$/i.test(e.name));
-    if (csv) {
-      const c = csvColumns(csv);
+    if (out.csv) {
+      const c = csvColumns(out.csv);
       if (!c.columns.length) throw new ImportError("This CSV has no header row, so columns can't be mapped.");
       const guess = c.columns.find((x) => /date|time|when|day/i.test(x)) ?? c.columns[0];
       setMap({ ts: guess, entity: "", value: "", noun: "rows" });
-      return setMapping({ file: csv, ...c });
+      return setMapping({ file: out.csv, ...c });
     }
+    setFp(out.fingerprint);
     throw new ImportError("We couldn't recognise this data. Supported: Spotify streaming history, Discord data packages, GitHub public events, or any CSV you map manually.");
   };
 
   const run = async (fn: () => Promise<void>) => {
-    setError(""); setPending(null); setMapping(null);
+    setError(""); setFp(""); setPending(null); setMapping(null);
     try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong reading that file."); } finally { setBusy(null); }
   };
 
   const onFiles = (list: FileList | File[]) => run(async () => {
     const files = [...list];
     if (!files.length) return;
-    setBusy({ text: "Reading files…", pct: 5 });
-    const entries = await readFiles(files, (d, t) => setBusy({ text: `Read ${d} of ${t} file${t > 1 ? "s" : ""}…`, pct: 10 + (60 * d) / t }));
-    setBusy({ text: "Detecting platform and parsing…", pct: 80 });
-    await new Promise((r) => setTimeout(r, 30)); // let the progress bar paint before the synchronous parse
-    await handleEntries(entries, "file");
+    setBusy({ text: "Reading and parsing in the background…", pct: 10 });
+    const out = await importInWorker({ files, opts: { countWords } }, (d, t) => setBusy({ text: `Read ${d} of ${t} file${t > 1 ? "s" : ""}…`, pct: 10 + (60 * d) / t }));
+    setBusy({ text: "Checking for duplicates…", pct: 90 });
+    await handleOut(out, "file");
   });
 
   const onGithub = () => run(async () => {
     setBusy({ text: "Fetching public activity from api.github.com…", pct: 30 });
     const f = await fetchGithubEvents(gh.trim());
-    await handleEntries([f], "api");
+    await handleOut(await importInWorker({ entries: [f] }), "api");
   });
 
   const previewMap = () => run(async () => {
     if (!mapping) return;
     const r = parseCustom(mapping.file, { ts: map.ts, entity: map.entity || undefined, value: map.value || undefined, noun: map.noun });
     if (!r.records.length) { setMapping(mapping); throw new ImportError(`No rows had a readable date in "${map.ts}" (${r.skipped} skipped). Try a different column.`); }
-    await stage("custom", r, [mapping.file.name], "file", false, { kind: "count", noun: map.value ? map.noun.trim() || "units" : "rows" }, mapping.file.name.replace(/\.csv$/i, ""));
+    await stage("custom", r, [mapping.file.name], "file", false, undefined, { kind: "count", noun: map.value ? map.noun.trim() || "units" : "rows" }, mapping.file.name.replace(/\.csv$/i, ""));
   });
 
   const confirm = async () => {
     if (!pending) return;
-    await addImport({ platform: pending.platform, label: pending.label, unit: pending.unit, files: pending.files, fresh: pending.fresh, duplicates: pending.duplicates, skipped: pending.result.skipped, source: pending.source });
+    await addImport({ platform: pending.platform, label: pending.label, unit: pending.unit, files: pending.files, fresh: pending.fresh, duplicates: pending.duplicates, skipped: pending.result.skipped, source: pending.source, schema: pending.result.schema, aggregates: pending.result.aggregates });
     setPending(null); setMapping(null);
   };
 
@@ -104,8 +106,17 @@ export default function ImportPage() {
           <div className="mt-4" role="status"><div className="mb-1 text-sm text-muted">{busy.text}</div>
             <div className="h-1.5 overflow-hidden rounded-full bg-raise"><div className="h-full bg-accent transition-all" style={{ width: `${busy.pct}%` }} /></div></div>
         )}
+        <label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={countWords} onChange={(e) => setCountWords(e.target.checked)} />
+          <span><b>Count most-used words and emoji</b> (Discord). Off by default. If on, message text is read in memory during import and only the counts are kept; the text itself is never stored.</span></label>
         {error && <p role="alert" className="mt-4 rounded-lg border border-danger/50 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
       </section>
+
+      {fp && (
+        <details className="mt-3 text-sm"><summary className="cursor-pointer font-semibold">Technical details (structure only, safe to share)</summary>
+          <p className="mt-2 text-muted">File names with numbers masked, plus JSON key names or CSV column headers. No values from your data are included.</p>
+          <textarea readOnly className="field mt-2 h-40 w-full p-2 font-mono text-xs" value={fp} aria-label="Import diagnostics" />
+          <button className="btn mt-2" onClick={() => navigator.clipboard?.writeText(fp)}>Copy</button></details>
+      )}
 
       {mapping && (
         <section className="mt-8 rounded-2xl border border-line p-5" aria-labelledby="mp">
@@ -134,6 +145,8 @@ export default function ImportPage() {
               <div key={k}><dt className="label">{k}</dt><dd className="mt-0.5 text-xl font-bold">{v}</dd></div>
             ))}
           </dl>
+          <p className="mt-3 text-sm text-muted">Layout: <code>{pending.result.schema}</code>{pending.quality && <> · Data quality: <b className={pending.quality.level === "good" ? "text-fg" : "text-danger"}>{pending.quality.level}</b> ({Math.round(pending.quality.validShare * 100)}% of rows readable)</>}</p>
+          {pending.quality?.notes.map((n) => <p key={n} className="text-sm text-muted">• {n}</p>)}
           {pending.result.warnings.map((w) => <p key={w} className="mt-3 text-sm text-muted">ⓘ {w}</p>)}
           <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="label"><tr><th className="pb-1">When (UTC)</th><th>{PLATFORMS[pending.platform].entityNoun}</th><th>{PLATFORMS[pending.platform].itemNoun}</th><th>Value</th></tr></thead>
             <tbody>{pending.fresh.slice(0, 5).map((r, i) => <tr key={i} className="border-t border-line"><td className="py-1.5 pr-4 text-muted">{new Date(r.ts).toISOString().slice(0, 16).replace("T", " ")}</td><td className="pr-4">{r.entity}</td><td className="pr-4">{r.item ?? "—"}</td><td>{fmtShort(r.value, pending.unit)}</td></tr>)}</tbody></table></div>

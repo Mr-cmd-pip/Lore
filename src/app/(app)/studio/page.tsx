@@ -6,7 +6,7 @@ import { Viewer } from "@/components/wrapped/Viewer";
 import { useRecap } from "@/components/wrapped/useRecap";
 import { ARCHETYPE_RULES } from "@/lib/analytics";
 import { PLATFORMS, SUPPORTED } from "@/lib/platforms";
-import { FONTS, KINDS, newConfig, PALETTES, PATTERNS, resolvePeriod, sourceLabel, type FontId, type Intensity, type PaletteId, type PatternId, type PeriodSpec, type RecapConfig, type SlideKind } from "@/lib/recap";
+import { FONTS, KINDS, newConfig, normalize, PALETTES, PATTERNS, resolvePeriod, sourceLabel, type FontId, type Intensity, type PaletteId, type PatternId, type PeriodSpec, type RecapConfig, type SlideKind } from "@/lib/recap";
 import { useStore } from "@/lib/store";
 
 export default function Page() {
@@ -35,7 +35,7 @@ function Studio() {
   useEffect(() => {
     if (!ready || cfg) return;
     const edit = recaps.find((r) => r.id === sp.get("edit"));
-    if (edit) return setCfg(edit);
+    if (edit) return setCfg(normalize(edit));
     const asked = (sp.get("sources") ?? "").split(",").filter((k) => options.real.some((o) => o.key === k));
     const sources = asked.length ? asked : options.real.length ? options.real.map((o) => o.key).slice(0, 1) : ["demo:spotify"];
     const c = newConfig(sources);

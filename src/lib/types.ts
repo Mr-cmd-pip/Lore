@@ -8,6 +8,28 @@ export interface Rec {
   entity: string; // artist / server / repository / custom group
   item?: string; // track / channel / event type
   value: number; // ms for duration units, 1 (or a user column) for counts
+  // optional, platform-specific; undefined means "the export did not say", never "zero"
+  album?: string;
+  skipped?: boolean;
+  commits?: number; // GitHub push events: only when the payload reported it
+  lang?: string; // GitHub: only when event metadata included a repository language
+}
+
+export interface Aggregates {
+  /** Counts only. Message text is read in memory at import and never stored. */
+  words: [string, number][];
+  emojis: [string, number][];
+}
+
+export interface FileDiag {
+  name: string;
+  used: boolean;
+  rows: number;
+  note?: string;
+}
+
+export interface ParseOpts {
+  countWords?: boolean;
 }
 
 export interface UnitSpec {
@@ -24,13 +46,19 @@ export interface ParseResult {
   records: Rec[];
   skipped: number;
   warnings: string[];
+  /** Detected export layout, e.g. "spotify-extended". */
+  schema: string;
+  /** Count of rows missing an optional field, keyed by field. */
+  missing: Record<string, number>;
+  files: FileDiag[];
+  aggregates?: Aggregates;
 }
 
 export interface Parser {
   id: Exclude<PlatformId, "custom">;
   /** Recognises the platform from file structure / fields, never from the file name alone. */
   detect(files: FileEntry[]): boolean;
-  parse(files: FileEntry[]): ParseResult;
+  parse(files: FileEntry[], opts?: ParseOpts): ParseResult;
 }
 
 export interface Dataset {
@@ -44,6 +72,8 @@ export interface Dataset {
   firstTs: number;
   lastTs: number;
   source: "file" | "api";
+  schema?: string;
+  aggregates?: Aggregates;
 }
 
 export interface ImportLog {

@@ -1,5 +1,6 @@
 import Papa from "papaparse";
-import type { Parser, Rec } from "../types";
+import type { FileDiag, Parser, Rec } from "../types";
+import { TextCounter } from "./text";
 import { isObj, jsonOf, parseTs, str } from "./util";
 
 const MSG_PATH = /(?:^|\/)messages\/c?(\d+)\/messages\.(json|csv)$/i;
@@ -8,7 +9,7 @@ const DM = "Direct messages";
 export const discord: Parser = {
   id: "discord",
   detect: (files) => files.some((f) => MSG_PATH.test(f.name)),
-  parse(files) {
+  parse(files, opts) {
     const index = new Map<string, string>(); // channel id -> "channel in Server" | "Direct Message with …"
     const channelMeta = new Map<string, { channel: string; server: string }>();
     for (const f of files) {
@@ -33,21 +34,35 @@ export const discord: Parser = {
     };
 
     const records: Rec[] = [];
+    const diag: FileDiag[] = [];
+    const schemas = new Set<string>();
+    const counter = opts?.countWords ? new TextCounter() : undefined;
     let skipped = 0;
     for (const f of files) {
       const m = f.name.match(MSG_PATH);
       if (!m) continue;
-      const rows = m[2].toLowerCase() === "json" ? jsonOf(f) : Papa.parse<Record<string, string>>(f.text, { header: true, skipEmptyLines: true }).data;
-      if (!Array.isArray(rows)) { skipped++; continue; }
-      if (rows.length && !(isObj(rows[0]) && "Timestamp" in rows[0])) { skipped += rows.length; continue; }
+      const isJson = m[2].toLowerCase() === "json";
+      const rows = isJson ? jsonOf(f) : Papa.parse<Record<string, string>>(f.text, { header: true, skipEmptyLines: true }).data;
+      if (!Array.isArray(rows)) { skipped++; diag.push({ name: f.name, used: false, rows: 0, note: isJson ? "not valid JSON" : "unreadable CSV" }); continue; }
+      if (rows.length && !(isObj(rows[0]) && "Timestamp" in rows[0])) { skipped += rows.length; diag.push({ name: f.name, used: false, rows: rows.length, note: "no Timestamp column" }); continue; }
+      schemas.add(isJson ? "discord-json" : "discord-csv");
       const { channel, server } = where(m[1]);
+      const before = records.length;
       for (const r of rows) {
         const ts = isObj(r) ? parseTs(r.Timestamp) : NaN;
         if (!Number.isFinite(ts)) { skipped++; continue; }
-        // message Contents are deliberately never read
+        // Contents is read only when the user opted in to word/emoji counts, and only counted
+        if (counter && isObj(r) && typeof r.Contents === "string") counter.add(r.Contents);
         records.push({ platform: "discord", ts, kind: "message", entity: server, item: channel, value: 1 });
       }
+      diag.push({ name: f.name, used: true, rows: records.length - before });
     }
-    return { records, skipped, warnings: [] };
+    const unnamed = records.filter((r) => r.item === "unknown").length;
+    const missing: Record<string, number> = unnamed ? { channelName: unnamed } : {};
+    return {
+      records, skipped, files: diag, schema: [...schemas].sort().join("+") || "discord", missing,
+      warnings: index.size || channelMeta.size ? [] : ["No channel index was found, so servers and channels can't be named. Upload the whole package ZIP rather than single files."],
+      aggregates: counter?.result(),
+    };
   },
 };

@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildSlides, resolvePeriod, type RecapConfig, type SlideKind, type SourceData } from "@/lib/recap";
 import { downloadPng, FORMATS, type FormatId } from "./export";
 import { LevelCtx } from "./motion";
-import { ArchetypeSlide, DiscoverSlide, EvolutionSlide, IntroSlide, MilestonesSlide, OverviewSlide, PeakSlide, SlideProps, Stage, StreakSlide, SummaryCard, TopSlide, TotalSlide } from "./slides";
+import { ArchetypeSlide, DiscoverSlide, EvolutionSlide, HighlightsSlide, IntroSlide, MilestonesSlide, OverviewSlide, PeakSlide, SlideProps, Stage, StreakSlide, SummaryCard, TopSlide, TotalSlide } from "./slides";
 
 const DURATION = 7;
-const BODY = { total: TotalSlide, peak: PeakSlide, top: TopSlide, streak: StreakSlide, discover: DiscoverSlide, evolution: EvolutionSlide, archetype: ArchetypeSlide, milestones: MilestonesSlide } as const;
+const BODY = { total: TotalSlide, peak: PeakSlide, top: TopSlide, highlights: HighlightsSlide, streak: StreakSlide, discover: DiscoverSlide, evolution: EvolutionSlide, archetype: ArchetypeSlide, milestones: MilestonesSlide } as const;
 
 const slideVariants = {
   enter: (c: { axis: "x" | "y"; sign: number; level: string }) => (c.level === "off" ? { opacity: 0 } : { opacity: 0, [c.axis]: `${c.sign * 100}%` }),

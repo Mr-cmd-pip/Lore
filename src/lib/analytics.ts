@@ -1,8 +1,26 @@
 import { fmtDay, fmtNumber, fmtShort, pct } from "./format";
-import type { Rec, UnitSpec } from "./types";
+import type { Aggregates, Rec, UnitSpec } from "./types";
 
 export interface Period { from: string; to: string } // inclusive YYYY-MM-DD in the chosen time zone
 export interface Ranked { name: string; sub?: string; value: number; count: number; share: number }
+export interface Extras {
+  topAlbums: Ranked[];
+  /** Items ranked by number of plays/occurrences (not by total value). */
+  replays: Ranked[];
+  /** Share of plays flagged skipped, among plays whose export included the flag. Undefined when unavailable. */
+  skipRate?: { rate: number; of: number };
+  languages: Ranked[];
+  /** Commit counts exist only for pushes whose payload reported them. */
+  commits?: { total: number; pushesCounted: number; pushes: number };
+  kinds: { kind: string; label: string; count: number }[];
+  firstTs?: number;
+  lastTs?: number;
+  yearly: { year: string; value: number }[];
+  /** From the whole import, not filtered to the period. */
+  words: [string, number][];
+  emojis: [string, number][];
+}
+
 export interface Archetype { id: string; name: string; why: string }
 export interface Stats {
   empty: boolean;
@@ -31,6 +49,7 @@ export interface Stats {
   milestones: { day: string; label: string }[];
   archetype: Archetype;
   insights: string[];
+  extras: Extras;
 }
 
 // ---- time helpers (explicit time zone: UTC timestamps otherwise shift days and streaks) ----
@@ -90,10 +109,11 @@ function emptyStats(unit: UnitSpec, period: Period | undefined, periodDays: numb
     empty: true, unit, period, periodDays, events: 0, total: 0, activeDays: 0, longestStreak: { length: 0 },
     topEntities: [], topItems: [], distinctEntities: 0, distinctItems: 0, monthly: [], hours: Array(24).fill(0), weekdays: Array(7).fill(0),
     milestones: [], archetype: { id: "none", name: "No activity yet", why: "There is no data in this period." }, insights: [],
+    extras: { topAlbums: [], replays: [], languages: [], kinds: [], yearly: [], words: [], emojis: [] },
   };
 }
 
-export interface AnalyzeOpts { tz: string; unit: UnitSpec; period?: Period; steps?: number[]; now?: number }
+export interface AnalyzeOpts { tz: string; unit: UnitSpec; period?: Period; steps?: number[]; now?: number; aggregates?: Aggregates }
 
 export function analyze(all: Rec[], o: AnalyzeOpts): Stats {
   const { tz, unit, period } = o;
@@ -110,6 +130,11 @@ export function analyze(all: Rec[], o: AnalyzeOpts): Stats {
   const byWeek = new Map<string, number>();
   const ent = new Map<string, Ranked>();
   const itm = new Map<string, Ranked>();
+  const alb = new Map<string, Ranked>();
+  const lng = new Map<string, Ranked>();
+  const kinds = new Map<string, { label: string; count: number }>();
+  const byYear = new Map<string, number>();
+  let skipSeen = 0, skipTrue = 0, pushes = 0, pushesCounted = 0, commits = 0;
   const hours = Array<number>(24).fill(0);
   const weekdays = Array<number>(7).fill(0);
   let total = 0;
@@ -122,6 +147,20 @@ export function analyze(all: Rec[], o: AnalyzeOpts): Stats {
     weekdays[(dayNum(day) + 4) % 7] += r.value; // 1970-01-01 = Thursday(4)
     const e = ent.get(r.entity) ?? { name: r.entity, value: 0, count: 0, share: 0 };
     e.value += r.value; e.count++; ent.set(r.entity, e);
+    bump(byYear, day.slice(0, 4), r.value);
+    const kd = kinds.get(r.kind) ?? { label: r.item ?? r.kind, count: 0 };
+    kd.count++; kinds.set(r.kind, kd);
+    if (r.album) {
+      const k = `${r.album}\0${r.entity}`;
+      const a = alb.get(k) ?? { name: r.album, sub: r.entity, value: 0, count: 0, share: 0 };
+      a.value += r.value; a.count++; alb.set(k, a);
+    }
+    if (r.lang) {
+      const l = lng.get(r.lang) ?? { name: r.lang, value: 0, count: 0, share: 0 };
+      l.value += r.value; l.count++; lng.set(r.lang, l);
+    }
+    if (typeof r.skipped === "boolean") { skipSeen++; if (r.skipped) skipTrue++; }
+    if (r.kind === "PushEvent") { pushes++; if (r.commits !== undefined) { pushesCounted++; commits += r.commits; } }
     if (r.item) {
       const k = `${r.item}\0${r.entity}`;
       const i = itm.get(k) ?? { name: r.item, sub: r.entity, value: 0, count: 0, share: 0 };
@@ -131,6 +170,9 @@ export function analyze(all: Rec[], o: AnalyzeOpts): Stats {
   const rank = (m: Map<string, Ranked>) =>
     [...m.values()].sort((a, b) => b.value - a.value || a.name.localeCompare(b.name)).map((x) => ({ ...x, share: total ? x.value / total : 0 }));
   const entities = rank(ent);
+  const topAlbums = rank(alb).slice(0, 5);
+  const languages = rank(lng).slice(0, 5);
+  const replays = [...itm.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 5).map((x) => ({ ...x, share: rows.length ? x.count / rows.length : 0 }));
   const items = rank(itm);
 
   const days = [...byDay.keys()].sort();
@@ -211,5 +253,14 @@ export function analyze(all: Rec[], o: AnalyzeOpts): Stats {
     peakDay: { day: pd[0], value: pd[1] }, peakWeek: { start: pw[0], value: pw[1] }, peakMonth: { month: pm[0], value: pm[1] },
     longestStreak: best, topEntities: entities.slice(0, 5), topItems: items.slice(0, 5),
     distinctEntities: entities.length, distinctItems: items.length, monthly, partialMonth, hours, weekdays, previous, milestones, archetype, insights,
+    extras: {
+      topAlbums, replays, languages,
+      skipRate: skipSeen ? { rate: skipTrue / skipSeen, of: skipSeen } : undefined,
+      commits: pushes ? { total: commits, pushesCounted, pushes } : undefined,
+      kinds: [...kinds].map(([kind, v]) => ({ kind, label: v.label, count: v.count })).sort((a, b) => b.count - a.count),
+      firstTs: rows[0].r.ts, lastTs: rows[rows.length - 1].r.ts,
+      yearly: [...byYear].sort((a, b) => a[0].localeCompare(b[0])).map(([year, value]) => ({ year, value })),
+      words: o.aggregates?.words.slice(0, 10) ?? [], emojis: o.aggregates?.emojis.slice(0, 10) ?? [],
+    },
   };
 }

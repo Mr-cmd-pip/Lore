@@ -1,14 +1,10 @@
 "use client";
-import { clear, createStore, del, get, set } from "idb-keyval";
+import { clear, del, set } from "idb-keyval";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { demoRecords } from "./demo";
-import { PLATFORMS } from "./platforms";
+import { db, loadSource as loadFrom, read } from "./records";
 import type { RecapConfig } from "./recap";
-import type { Dataset, ImportLog, PlatformId, Rec, UnitSpec } from "./types";
+import type { Aggregates, Dataset, ImportLog, PlatformId, Rec, UnitSpec } from "./types";
 
-// DB name predates the Lore rename; changing it would orphan existing users' local data.
-const db = typeof indexedDB === "undefined" ? undefined : createStore("rewind", "kv");
-const read = <T,>(k: string, d: T) => (db ? get<T>(k, db).then((v) => v ?? d) : Promise.resolve(d));
 const write = (k: string, v: unknown) => (db ? set(k, v, db) : Promise.resolve());
 
 interface Ctx {
@@ -17,8 +13,8 @@ interface Ctx {
   logs: ImportLog[];
   recaps: RecapConfig[];
   recordsFor(platform: PlatformId): Promise<Rec[]>;
-  loadSource(key: string): Promise<{ records: Rec[]; label: string; unit: UnitSpec }>;
-  addImport(i: { platform: PlatformId; label: string; unit: UnitSpec; files: string[]; fresh: Rec[]; duplicates: number; skipped: number; source: Dataset["source"] }): Promise<void>;
+  loadSource(key: string): Promise<{ records: Rec[]; label: string; unit: UnitSpec; aggregates?: Aggregates }>;
+  addImport(i: { platform: PlatformId; label: string; unit: UnitSpec; files: string[]; fresh: Rec[]; duplicates: number; skipped: number; source: Dataset["source"]; schema?: string; aggregates?: Aggregates }): Promise<void>;
   removeDataset(id: string): Promise<void>;
   saveRecap(c: RecapConfig): Promise<void>;
   removeRecap(id: string): Promise<void>;
@@ -64,17 +60,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return lists.flat();
   }, [datasets]);
 
-  const loadSource: Ctx["loadSource"] = useCallback(async (key) => {
-    if (key.startsWith("demo:")) {
-      const p = key.slice(5) as Exclude<PlatformId, "custom">;
-      return { records: demoRecords(p), label: `${PLATFORMS[p].label} (demo data)`, unit: PLATFORMS[p].unit };
-    }
-    if (key.startsWith("custom:")) {
-      const d = datasets.find((x) => x.id === key.slice(7));
-      return { records: d ? await read<Rec[]>(`rec:${d.id}`, []) : [], label: d?.label ?? "Custom data", unit: d?.unit ?? PLATFORMS.custom.unit };
-    }
-    return { records: await recordsFor(key as PlatformId), label: PLATFORMS[key as PlatformId].label, unit: PLATFORMS[key as PlatformId].unit };
-  }, [datasets, recordsFor]);
+  const loadSource: Ctx["loadSource"] = useCallback((key) => loadFrom(datasets, key), [datasets]);
 
   const addImport: Ctx["addImport"] = useCallback(async (i) => {
     const at = Date.now();
@@ -83,7 +69,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let nextDs = datasets;
     if (i.fresh.length) {
       const ts = i.fresh.map((r) => r.ts);
-      const ds: Dataset = { id: crypto.randomUUID(), platform: i.platform, label: i.label, unit: i.unit, importedAt: at, files: i.files, count: i.fresh.length, firstTs: Math.min(...ts), lastTs: Math.max(...ts), source: i.source };
+      const ds: Dataset = { id: crypto.randomUUID(), platform: i.platform, label: i.label, unit: i.unit, importedAt: at, files: i.files, count: i.fresh.length, firstTs: Math.min(...ts), lastTs: Math.max(...ts), source: i.source, schema: i.schema, aggregates: i.aggregates };
       await write(`rec:${ds.id}`, i.fresh);
       nextDs = [ds, ...datasets];
       await write("datasets", nextDs);

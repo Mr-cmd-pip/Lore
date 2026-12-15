@@ -11,9 +11,12 @@ function rng(seed: number) {
 }
 const pick = <T,>(r: () => number, xs: T[], skew = 1.8) => xs[Math.min(xs.length - 1, Math.floor(Math.pow(r(), skew) * xs.length))];
 
+const GH_KIND: Record<string, string> = { Pushes: "PushEvent", "Pull requests": "PullRequestEvent", Reviews: "PullRequestReviewEvent", "Issue comments": "IssueCommentEvent" };
+
 const SPEC = {
   spotify: { seed: 11, perDay: 14, hours: [20, 21, 22, 23, 0, 1, 14, 15, 9], kind: "play",
     entities: ["Velvet Static", "Nova Parade", "The Quiet Engines", "Mira Okonkwo", "Paper Satellites", "Low Tide Club", "Hollow Kites"],
+    albums: ["Glass Hours", "Night Mode", "Paper Moons LP", "Northbound"],
     items: ["Midnight Loop", "Glass Hours", "Afterimage", "Slow Burn", "Tangerine Sky", "Paper Moons", "Static Bloom", "Northbound"] },
   discord: { seed: 23, perDay: 18, hours: [19, 20, 21, 22, 23, 13, 16], kind: "message",
     entities: ["Pixel Harbor", "Late Night Devs", "Cartography Club", "Direct messages", "Speedrun Lab"],
@@ -40,7 +43,9 @@ export function demoRecords(platform: Exclude<PlatformId, "custom">, now = Date.
       const hour = r() < 0.75 ? pick(r, [...s.hours], 1) : Math.floor(r() * 24);
       const ts = start + d * 864e5 + hour * 36e5 + Math.floor(r() * 36e5);
       const entity = pick(r, [...s.entities]);
-      out.push({ platform, ts, kind: s.kind, entity, item: pick(r, [...s.items], 1.3), value: platform === "spotify" ? Math.floor((60 + r() * 220) * 1000) : 1 });
+      const item = pick(r, [...s.items], 1.3);
+      out.push({ platform, ts, kind: platform === "github" ? GH_KIND[item] : s.kind, entity, item, value: platform === "spotify" ? Math.floor((60 + r() * 220) * 1000) : 1,
+        ...(platform === "spotify" ? { album: pick(r, [...SPEC.spotify.albums], 1.2), skipped: r() < 0.18 } : {}) });
     }
   }
   return out;

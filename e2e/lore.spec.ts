@@ -130,7 +130,23 @@ test("settings can permanently delete all data", async ({ page }) => {
 test("@mobile tap advances the recap and layout doesn't overflow", async ({ page }) => {
   await page.goto("/wrapped/demo");
   const bar = page.getByRole("progressbar");
+  await expect(bar).toBeVisible();
   await page.mouse.click(300, 400);
   await expect(bar).not.toHaveAttribute("aria-valuenow", "1");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test("unrecognised files offer structure-only diagnostics", async ({ page }) => {
+  await page.goto("/import");
+  await page.setInputFiles('input[type="file"]', { name: "mystery.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify([{ someField: "PRIVATE-VALUE", n: 1 }])) });
+  await page.getByText("Technical details").click();
+  const box = page.getByLabel("Import diagnostics");
+  await expect(box).toHaveValue(/someField/);
+  await expect(box).not.toHaveValue(/PRIVATE-VALUE/);
+});
+
+test("preview reports layout and data quality", async ({ page }) => {
+  await importSpotify(page);
+  await expect(page.getByText(/Layout:/)).toContainText("spotify-extended");
+  await expect(page.getByText(/Data quality:/)).toContainText("good");
 });

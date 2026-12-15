@@ -1,4 +1,5 @@
-import type { FileEntry, Parser, ParseResult, PlatformId } from "../types";
+import type { FileEntry, Parser, ParseOpts, ParseResult, PlatformId } from "../types";
+import { quality, validateDates, type Quality } from "../diagnostics";
 import { discord } from "./discord";
 import { github } from "./github";
 import { spotify } from "./spotify";
@@ -10,7 +11,9 @@ export function detectPlatform(files: FileEntry[]): Parser | undefined {
   return PARSERS.find((p) => p.detect(files));
 }
 
-export function parseFiles(files: FileEntry[]): { platform: PlatformId; result: ParseResult } | undefined {
+export function parseFiles(files: FileEntry[], opts?: ParseOpts): { platform: PlatformId; result: ParseResult; quality: Quality } | undefined {
   const p = detectPlatform(files);
-  return p ? { platform: p.id, result: p.parse(files) } : undefined;
+  if (!p) return undefined;
+  const { result, outOfRange } = validateDates(p.parse(files, opts));
+  return { platform: p.id, result, quality: quality(result, outOfRange) };
 }
