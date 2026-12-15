@@ -228,3 +228,38 @@ test("unsupported legacy .xls is rejected with guidance", async ({ page }) => {
   await page.setInputFiles('input[type="file"]', { name: "old.xls", mimeType: "application/vnd.ms-excel", buffer: Buffer.from("x") });
   await expect(page.getByRole("alert").filter({ hasText: /isn.t supported/ })).toBeVisible();
 });
+
+test("Life Lore shows each platform in its own units and a timeline", async ({ page }) => {
+  await page.goto("/life");
+  await expect(page.getByRole("heading", { name: "Life Lore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Spotify" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "GitHub" })).toBeVisible();
+  await expect(page.getByText(/never added together/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Lore Timeline" })).toBeVisible();
+  await page.getByText("Lore Identity traits").first().click();
+  await expect(page.getByText(/Night Owl/).first()).toBeVisible();
+});
+
+test("Lore vs. Lore explains why a comparison isn't fair", async ({ page }) => {
+  await page.goto("/compare");
+  await page.getByLabel("Period A month").selectOption("2");
+  await page.getByLabel("Period B month").selectOption("3");
+  await expect(page.getByRole("note").filter({ hasText: /different lengths/ })).toBeVisible();
+  await page.getByLabel("Period B month").selectOption("1");
+  await page.getByLabel("Period A month").selectOption("3");
+  await expect(page.getByRole("table")).toContainText("Per active day");
+});
+
+test("Loreprint is deterministic and downloads a PNG", async ({ page }) => {
+  await page.goto("/loreprint");
+  const art = page.getByRole("img", { name: /Loreprint/ });
+  await expect(art.locator("path").first()).toBeVisible();
+  const first = await art.innerHTML();
+  await page.reload();
+  await expect(art.locator("path").first()).toBeVisible();
+  expect(await art.innerHTML()).toBe(first);
+  const dl = page.waitForEvent("download");
+  await page.getByLabel("Download size").selectOption("1080");
+  await page.getByRole("button", { name: "Download PNG" }).click();
+  expect((await dl).suggestedFilename()).toBe("loreprint-2026-1080.png");
+});

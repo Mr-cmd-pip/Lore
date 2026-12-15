@@ -10,6 +10,9 @@ const NAV = [
   { href: "/dashboard", label: "Overview", icon: "home", hint: "Your data and recaps" },
   { href: "/import", label: "Import studio", icon: "upload", hint: "Upload, preview, manage" },
   { href: "/studio", label: "Wrapped studio", icon: "spark", hint: "Build and style a recap" },
+  { href: "/life", label: "Life Lore", icon: "spark", hint: "All platforms, timeline, identity" },
+  { href: "/compare", label: "Lore vs. Lore", icon: "spark", hint: "Compare two periods" },
+  { href: "/loreprint", label: "Loreprint", icon: "spark", hint: "Generative art from your data" },
   { href: "/settings", label: "Settings", icon: "gear", hint: "Privacy and deletion" },
 ] as const;
 

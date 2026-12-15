@@ -21,7 +21,7 @@ Resume point for future sessions. Update at the end of every milestone.
 | 5 | Public sharing | done (not verified live) |
 | 6 | Extra import formats | done |
 | 7 | More platforms (ChatGPT first) | partial: 5 of 10 platforms (Documented, not Verified) |
-| 8 | Recap experience (Life Lore, Loreprint, Identity, Timeline, Lore vs Lore) | todo |
+| 8 | Recap experience (Life Lore, Loreprint, Identity, Timeline, Lore vs Lore) | partial: signature features done, viewer polish not done |
 | 9 | Export (video) | todo |
 | 10 | Security audit, QA, deployment prep | todo |
 
@@ -79,3 +79,9 @@ Resume point for future sessions. Update at the end of every milestone.
 - Researched export layouts first (web search): all community-documented, none official. Built Netflix, ChatGPT, YouTube, Letterboxd, Strava as tolerant parsers (`parsers/more.ts`) with metadata, demo data and tests; each says in its UI copy that it is not yet checked against a real export.
 - Skipped with reasons: Reddit, MAL/AniList, Last.fm, Steam, Instagram/TikTok (docs/PLATFORMS.md).
 - Not yet done for new platforms: bespoke intro/visual identity beyond accent color; platform-specific highlights slides (generic slides only).
+
+## Milestone 8 notes (signature features)
+- `src/lib/lore.ts` (pure, tested): `compare` (refuses deltas for unfinished/short/late-starting periods and explains), `timeline`, `traits` (7 Lore Identity traits with rule + evidence), `loreprint` (deterministic SVG shapes from monthly/hour data, FNV-seeded).
+- Pages: /life (Life Lore: per-source cards in own units, traits, timeline), /compare, /loreprint (custom colours, 1080/2160/4320 PNG via canvas).
+- NOT done: platform-specific intro slides, calendar heatmap, animated rankings, milestone reveals, morphing backgrounds in the viewer; Loreprint inside the recap viewer; Life Lore as a slide (the existing overview slide stays per-source).
+- Life Lore does not compute a combined "days active across platforms" (stats don't carry day sets); it shows per-source values only.
