@@ -1,0 +1,25 @@
+import type { Metadata, Viewport } from "next";
+import { Fraunces, Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { StoreProvider } from "@/lib/store";
+import "./globals.css";
+
+const grotesk = Inter_Tight({ variable: "--font-grotesk", subsets: ["latin"], weight: ["400", "500", "600", "700", "800", "900"] });
+const editorial = Fraunces({ variable: "--font-editorial", subsets: ["latin"], weight: ["400", "700", "900"] });
+const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"], weight: ["400", "700"] });
+
+export const metadata: Metadata = {
+  title: "Lore — Your data. Your year. Your story.",
+  description: "Turn the data you already own into a recap worth sharing. Parsed in your browser; nothing is uploaded.",
+};
+export const viewport: Viewport = { themeColor: "#0c0c0d" };
+
+const themeScript = `try{var t=localStorage.getItem('rw-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='dark'}`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${grotesk.variable} ${editorial.variable} ${mono.variable}`}>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <body className="min-h-dvh"><StoreProvider>{children}</StoreProvider></body>
+    </html>
+  );
+}

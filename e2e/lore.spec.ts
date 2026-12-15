@@ -1,0 +1,136 @@
+import JSZip from "jszip";
+import { expect, test, type Page } from "@playwright/test";
+
+const spotifyRows = Array.from({ length: 60 }, (_, i) => ({
+  ts: new Date(Date.UTC(2026, 2, 1 + (i % 6), 22, i)).toISOString(), ms_played: 200000 + i * 1000,
+  master_metadata_track_name: `Track ${i % 7}`, master_metadata_album_artist_name: `Artist ${i % 3}`,
+}));
+const spotifyFile = { name: "Streaming_History_Audio_2026.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(spotifyRows)) };
+
+test.beforeEach(async ({ page }) => { await page.goto("/"); await page.evaluate(() => indexedDB.deleteDatabase("rewind")); });
+
+async function importSpotify(page: Page) {
+  await page.goto("/import");
+  await page.setInputFiles('input[type="file"]', spotifyFile);
+  await expect(page.getByRole("heading", { name: /Spotify detected/ })).toBeVisible();
+}
+
+test("landing sample recap responds to the keyboard", async ({ page }) => {
+  await page.goto("/");
+  const bar = page.getByRole("progressbar").first();
+  await page.getByLabel("Interactive sample recap").focus();
+  await page.getByRole("region", { name: /Lore recap/ }).focus();
+  const before = await bar.getAttribute("aria-valuenow");
+  await page.keyboard.press("ArrowRight");
+  await expect(bar).not.toHaveAttribute("aria-valuenow", before!);
+  await expect(page.getByText("DEMO DATA").first()).toBeVisible();
+});
+
+test("import → preview → save, then a repeat import is flagged as duplicate", async ({ page }) => {
+  await importSpotify(page);
+  await expect(page.getByText("New records").locator("..")).toContainText("60");
+  await page.getByRole("button", { name: /Import 60 records/ }).click();
+  await expect(page.getByText("Imported datasets").locator("..").getByText(/60 records/)).toBeVisible();
+  await page.setInputFiles('input[type="file"]', spotifyFile);
+  await expect(page.getByRole("button", { name: "Nothing new to import" })).toBeDisabled();
+  await expect(page.getByText("Already imported").locator("..")).toContainText("60");
+});
+
+test("malformed and unsupported files give clear errors", async ({ page }) => {
+  await page.goto("/import");
+  await page.setInputFiles('input[type="file"]', { name: "bad.json", mimeType: "application/json", buffer: Buffer.from("{not json") });
+  await expect(page.locator("p[role=alert]")).toContainText("couldn't recognise");
+  await page.setInputFiles('input[type="file"]', { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hi") });
+  await expect(page.locator("p[role=alert]")).toContainText("isn't supported");
+  await page.setInputFiles('input[type="file"]', { name: "empty.json", mimeType: "application/json", buffer: Buffer.from("[]") });
+  await expect(page.locator("p[role=alert]")).toBeVisible();
+});
+
+test("a zip with a path-traversal entry is rejected", async ({ page }) => {
+  const z = new JSZip(); z.file("../evil.json", "[]");
+  await page.goto("/import");
+  await page.setInputFiles('input[type="file"]', { name: "evil.zip", mimeType: "application/zip", buffer: await z.generateAsync({ type: "nodebuffer" }) });
+  await expect(page.locator("p[role=alert]")).toContainText("unsafe path");
+});
+
+test("discord zip is detected without storing message text", async ({ page }) => {
+  const z = new JSZip();
+  z.file("messages/index.json", JSON.stringify({ "1": "general in Test Server" }));
+  z.file("messages/c1/messages.json", JSON.stringify([{ ID: "1", Timestamp: "2026-01-05 21:00:00+00:00", Contents: "TOPSECRET", Attachments: "" }]));
+  await page.goto("/import");
+  await page.setInputFiles('input[type="file"]', { name: "package.zip", mimeType: "application/zip", buffer: await z.generateAsync({ type: "nodebuffer" }) });
+  await expect(page.getByRole("heading", { name: /Discord detected/ })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("TOPSECRET");
+});
+
+test("unknown CSV goes through manual column mapping", async ({ page }) => {
+  await page.goto("/import");
+  await page.setInputFiles('input[type="file"]', { name: "runs.csv", mimeType: "text/csv", buffer: Buffer.from("when,what\n2026-01-02,run\n2026-01-03,swim\n") });
+  await expect(page.getByRole("heading", { name: /Map columns/ })).toBeVisible();
+  await page.getByRole("button", { name: "Preview import" }).click();
+  await expect(page.getByText("New records").locator("..")).toContainText("2");
+});
+
+test("demo recap: keyboard to the summary, export PNG, replay", async ({ page }) => {
+  await page.goto("/wrapped/demo");
+  const bar = page.getByRole("progressbar");
+  const total = Number(await bar.getAttribute("aria-valuemax"));
+  await expect(page.getByText("DEMO DATA").first()).toBeVisible();
+  for (let i = 1; i < total; i++) await page.keyboard.press("ArrowRight");
+  await expect(bar).toHaveAttribute("aria-valuenow", String(total));
+  const dl = page.waitForEvent("download");
+  await page.getByRole("button", { name: /PNG · Story/ }).click();
+  expect((await dl).suggestedFilename()).toMatch(/lore-2026-story\.png/);
+  await page.getByRole("button", { name: "Replay from start" }).click();
+  await expect(bar).toHaveAttribute("aria-valuenow", "1");
+});
+
+test("reduced motion: recap starts paused and still navigable", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/wrapped/demo");
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  await page.waitForTimeout(1200);
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "2");
+});
+
+test("studio: excluding a statistic removes it from the preview and privacy list", async ({ page }) => {
+  await importSpotify(page);
+  await page.getByRole("button", { name: /Import 60 records/ }).click();
+  await page.goto("/studio?sources=spotify&period=year-2026");
+  await expect(page.getByTestId("preview").getByRole("progressbar")).toBeVisible();
+  await expect(page.getByText("the name of your #1")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Top five" }).uncheck();
+  await expect(page.getByText("the name of your #1")).toHaveCount(0);
+  await page.getByRole("button", { name: /Save recap/ }).click();
+  await expect(page).toHaveURL(/\/wrapped\//);
+  await expect(page.getByRole("progressbar")).toBeVisible();
+});
+
+test("empty period shows a message, not a broken recap", async ({ page }) => {
+  await importSpotify(page);
+  await page.getByRole("button", { name: /Import 60 records/ }).click();
+  await page.goto("/studio?sources=spotify&period=year-2019");
+  await expect(page.getByText(/No activity in 2019/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Save recap/ })).toBeDisabled();
+});
+
+test("settings can permanently delete all data", async ({ page }) => {
+  await importSpotify(page);
+  await page.getByRole("button", { name: /Import 60 records/ }).click();
+  await page.goto("/settings");
+  await page.getByLabel("Type DELETE to confirm").fill("DELETE");
+  await page.getByRole("button", { name: /Permanently delete/ }).click();
+  await expect(page.getByText("All local data was deleted.")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(page.getByText("No datasets yet.")).toBeVisible();
+});
+
+test("@mobile tap advances the recap and layout doesn't overflow", async ({ page }) => {
+  await page.goto("/wrapped/demo");
+  const bar = page.getByRole("progressbar");
+  await page.mouse.click(300, 400);
+  await expect(bar).not.toHaveAttribute("aria-valuenow", "1");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

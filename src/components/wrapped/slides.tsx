@@ -1,0 +1,326 @@
+"use client";
+import { arc, area, curveMonotoneX, line } from "d3";
+import { motion, type MotionValue } from "motion/react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { ARCHETYPE_RULES } from "@/lib/analytics";
+import { fmtDay, fmtMonth, fmtNumber, fmtShort, statNumber } from "@/lib/format";
+import { PALETTES, type RecapConfig, type SlideKind, type SourceData } from "@/lib/recap";
+import { PLATFORMS } from "@/lib/platforms";
+import { Counter, MorphShape, Pattern, Rise, useLevel, Words, type Variant } from "./motion";
+
+export function Stage({ cfg, children, className = "", style }: { cfg: RecapConfig; children: ReactNode; className?: string; style?: CSSProperties }) {
+  const p = PALETTES[cfg.palette];
+  const font = cfg.font === "editorial" ? "var(--font-editorial), Georgia, serif" : cfg.font === "mono" ? "var(--font-mono), monospace" : "var(--font-grotesk), system-ui, sans-serif";
+  return (
+    <div className={`stage ${className}`} style={{ "--rw-bg": p.bg, "--rw-fg": p.fg, "--rw-a": p.a, "--rw-b": p.b, "--rw-c": p.c, "--rw-font": font, ...style } as CSSProperties}>
+      {children}
+    </div>
+  );
+}
+
+export interface SlideProps { s: SourceData; all: SourceData[]; cfg: RecapConfig; period: string; progress: MotionValue<number> }
+
+const VERB: Record<string, string> = { spotify: "minutes listened", discord: "messages sent", github: "public GitHub events" };
+const verb = (s: SourceData) => VERB[s.platform] ?? s.unit.noun;
+const PATTERN: Record<string, Variant> = { intro: "rings", total: "stripes", peak: "arcs", top: "blocks", streak: "arcs", discover: "rings", evolution: "stripes", archetype: "rings", milestones: "blocks", overview: "blocks" };
+
+/** Content-heavy slides get a quiet backdrop so type always wins. */
+const STRENGTH: Record<string, number> = { intro: 1, total: 0.4, archetype: 0.55 };
+
+export function Frame({ kind, seed, cfg, progress, children }: { kind: string; seed: string; cfg: RecapConfig; progress: MotionValue<number>; children: ReactNode }) {
+  return (
+    <div className="absolute inset-0">
+      {cfg.pattern !== "none" && (
+        <div className="absolute inset-0" style={{ opacity: STRENGTH[kind] ?? 0.28 }}>
+          <Pattern variant={cfg.pattern === "auto" ? PATTERN[kind] ?? "rings" : (cfg.pattern as Variant)} seed={seed} progress={progress} />
+        </div>
+      )}
+      <div className="relative z-10 flex size-full flex-col p-[8cqw] pt-[18cqw] text-[var(--rw-fg)]">{children}</div>
+    </div>
+  );
+}
+
+const Kicker = ({ s, period, delay = 0 }: { s: SourceData; period: string; delay?: number }) => (
+  <Rise delay={delay} className="flex items-center gap-[2cqw] text-[3.8cqw] font-semibold">
+    <span className="inline-block size-[3cqw] rounded-full" style={{ background: s.accent }} />
+    {s.label} · {period}
+  </Rise>
+);
+const Chevrons = ({ size = "4cqw" }: { size?: string }) => (
+  <svg viewBox="0 0 24 14" style={{ width: size, height: `calc(${size} * .58)` }} fill="currentColor" aria-hidden><path d="M12 0v14L0 7zM24 0v14L12 7z" /></svg>
+);
+const fit = (len: number, max: number, width = 84) => Math.min(max, width / (len * 0.58));
+
+/** Eased 0→1 value for charts that draw themselves in (instant when motion is off). */
+function useGrow(ms = 1400) {
+  const level = useLevel();
+  const [t, setT] = useState(level === "off" ? 1 : 0);
+  useEffect(() => {
+    if (level === "off") return;
+    let raf = 0; const t0 = performance.now(); const d = level === "calm" ? ms / 2 : ms;
+    const tick = (n: number) => { const x = Math.min(1, (n - t0) / d); setT(1 - Math.pow(1 - x, 4)); if (x < 1) raf = requestAnimationFrame(tick); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [level, ms]);
+  return level === "off" ? 1 : t;
+}
+
+export function IntroSlide({ all, cfg, period, progress }: Omit<SlideProps, "s">) {
+  const multi = all.length > 1;
+  return (
+    <Frame kind="intro" seed="intro" cfg={cfg} progress={progress}>
+      <div className="mt-auto">
+        <Rise className="mb-[4cqw] flex items-center gap-[2cqw] text-[4cqw] font-bold"><Chevrons size="5cqw" /> LORE · {period}</Rise>
+        <Words className="display block text-[17cqw]" text={multi ? "Your digital life, as lore." : `Your ${all[0].platform === "custom" ? all[0].label : PLATFORMS[all[0].platform].label}, as lore.`} delay={0.2} />
+        <Rise delay={1} className="mt-[5cqw] max-w-[72cqw] text-[4.2cqw] leading-snug opacity-80">Every number ahead is counted from your own data. Nothing is estimated.</Rise>
+      </div>
+    </Frame>
+  );
+}
+
+export function TotalSlide({ s, cfg, period, progress }: SlideProps) {
+  const { n } = statNumber(s.stats.total, s.unit);
+  const size = fit(fmtNumber(n).length, 26);
+  const echo = (o: number, side: number) => (
+    <motion.div aria-hidden initial={{ x: side * 40, opacity: 0 }} animate={{ x: 0, opacity: o }} transition={{ delay: 0.3, duration: 0.9 }} className="display whitespace-nowrap"
+      style={{ fontSize: `${size}cqw`, color: "transparent", WebkitTextStroke: "0.4cqw var(--rw-fg)" }}>{fmtNumber(n)}</motion.div>
+  );
+  const prev = s.stats.previous?.pctChange;
+  return (
+    <Frame kind="total" seed={s.key + "t"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <div className="my-auto">
+        {echo(0.35, -1)}{echo(0.6, 1)}
+        <Counter value={n} className="display block whitespace-nowrap" style={{ fontSize: `${size}cqw`, color: "var(--rw-a)" }} format={fmtNumber} />
+        {echo(0.6, -1)}{echo(0.35, 1)}
+      </div>
+      <Rise delay={0.5} className="text-[7cqw] font-bold leading-none">{verb(s)}</Rise>
+      <Rise delay={0.7} className="mt-[3cqw] text-[4cqw] opacity-80">
+        across {fmtNumber(s.stats.activeDays)} active days{prev != null ? ` · ${prev >= 0 ? "▲" : "▼"} ${Math.abs(Math.round(prev))}% vs the period before` : ""}
+      </Rise>
+    </Frame>
+  );
+}
+
+const DOW = ["M", "T", "W", "T", "F", "S", "S"];
+export function PeakSlide({ s, cfg, period, progress }: SlideProps) {
+  const st = s.stats;
+  const wd = [1, 2, 3, 4, 5, 6, 0].map((i) => st.weekdays[i]);
+  const max = Math.max(...wd, 1);
+  return (
+    <Frame kind="peak" seed={s.key + "p"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <Rise delay={0.1} className="mt-[10cqw] text-[5cqw] font-semibold">Your biggest day was</Rise>
+      <Words className="display block text-[19cqw]" text={fmtDay(st.peakDay!.day)} delay={0.25} />
+      <Rise delay={0.8} className="mt-[3cqw] text-[8cqw] font-bold" style={{ color: "var(--rw-a)" }}>{fmtShort(st.peakDay!.value, s.unit)}</Rise>
+      <div className="mt-auto flex h-[24cqw] items-end gap-[2cqw]" aria-label="Activity by weekday">
+        {wd.map((v, i) => (
+          <div key={i} className="flex h-full flex-1 flex-col items-center gap-[1cqw]">
+            <div className="flex min-h-0 w-full flex-1 items-end">
+              <motion.div className="w-full rounded-t-[1cqw]" style={{ background: v === max ? "var(--rw-a)" : "var(--rw-fg)", opacity: v === max ? 1 : 0.35 }}
+                initial={{ height: 0 }} animate={{ height: `${Math.max(4, (v / max) * 100)}%` }} transition={{ delay: 0.5 + i * 0.05, duration: 0.8 }} />
+            </div>
+            <span className="text-[3cqw] font-semibold">{DOW[i]}</span>
+          </div>
+        ))}
+      </div>
+      <Rise delay={1} className="mt-[4cqw] text-[3.6cqw] opacity-80">
+        Busiest week began {fmtDay(st.peakWeek!.start)} · busiest month {fmtMonth(st.peakMonth!.month)}
+      </Rise>
+    </Frame>
+  );
+}
+
+export function TopSlide({ s, cfg, period, progress }: SlideProps) {
+  const rows = s.stats.topEntities;
+  const top = rows[0]?.value || 1;
+  return (
+    <Frame kind="top" seed={s.key + "o"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <Words className="display mt-[6cqw] block text-[12cqw]" text={`Your top ${PLATFORMS[s.platform].entityNoun}`} delay={0.1} />
+      <ol className="mt-[6cqw] flex flex-col gap-[3.2cqw]">
+        {rows.map((r, i) => (
+          <motion.li key={r.name} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + i * 0.12, duration: 0.6 }}>
+            <div className="flex items-baseline gap-[3cqw]">
+              <span className="display w-[9cqw] text-[8cqw]" style={{ color: "var(--rw-a)" }}>{i + 1}</span>
+              <span className={`min-w-0 flex-1 truncate font-bold ${i === 0 ? "text-[7.5cqw]" : "text-[5cqw]"}`}>{r.name}</span>
+              <span className="shrink-0 text-[3.4cqw] opacity-75">{fmtShort(r.value, s.unit)}</span>
+            </div>
+            <motion.div className="ml-[12cqw] mt-[1cqw] h-[1.2cqw] origin-left rounded-full" style={{ background: s.accent }} initial={{ scaleX: 0 }} animate={{ scaleX: r.value / top }} transition={{ delay: 0.6 + i * 0.12, duration: 0.9 }} />
+          </motion.li>
+        ))}
+      </ol>
+      <Rise delay={1.2} className="mt-auto text-[3.4cqw] opacity-80">
+        {s.stats.topItems[0] ? `Top ${PLATFORMS[s.platform].itemNoun.replace(/s$/, "")}: ${s.stats.topItems[0].name}${s.stats.topItems[0].sub ? ` — ${s.stats.topItems[0].sub}` : ""} · ` : ""}{fmtNumber(s.stats.distinctEntities)} {PLATFORMS[s.platform].entityNoun} in total
+      </Rise>
+    </Frame>
+  );
+}
+
+export function StreakSlide({ s, cfg, period, progress }: SlideProps) {
+  const st = s.stats.longestStreak;
+  const n = Math.min(st.length, 30);
+  const pts = Array.from({ length: n }, (_, i) => [4 + (92 * i) / Math.max(1, n - 1), 22 + Math.sin(i * 0.8) * 12] as [number, number]);
+  const d = line().curve(curveMonotoneX)(pts) ?? "";
+  const fmt = (k: string) => fmtDay(k, { month: "short", day: "numeric", year: "numeric" });
+  return (
+    <Frame kind="streak" seed={s.key + "s"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <Rise delay={0.1} className="mt-[10cqw] text-[5cqw] font-semibold">Your longest streak</Rise>
+      <div className="flex items-baseline gap-[3cqw]">
+        <Counter value={st.length} className="display text-[34cqw]" />
+        <span className="text-[8cqw] font-bold">{st.length === 1 ? "day" : "days"}</span>
+      </div>
+      <svg viewBox="0 0 100 44" className="mt-[6cqw] w-full" aria-hidden>
+        <motion.path d={d} fill="none" stroke="var(--rw-a)" strokeWidth={1.6} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 2, ease: "easeInOut", delay: 0.3 }} />
+        {pts.map(([x, y], i) => <motion.circle key={i} cx={x} cy={y} r={1.3} fill="var(--rw-fg)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 + (2 * i) / n }} />)}
+      </svg>
+      <Rise delay={1} className="mt-auto text-[4cqw] opacity-85">{st.start && st.end ? `${fmt(st.start)} → ${fmt(st.end)}` : ""}{st.length > 30 ? " · first 30 days drawn" : ""}</Rise>
+    </Frame>
+  );
+}
+
+export function DiscoverSlide({ s, cfg, period, progress }: SlideProps) {
+  const t = useGrow();
+  const h = s.stats.hours;
+  const max = Math.max(...h, 1);
+  const a = arc();
+  return (
+    <Frame kind="discover" seed={s.key + "d"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <Words className="display mt-[6cqw] block text-[12cqw]" text="When you show up" delay={0.1} />
+      <svg viewBox="0 0 100 100" className="mx-auto my-[4cqw] w-[78cqw]" role="img" aria-label="Activity by hour of day">
+        <g transform="translate(50 50)">
+          {h.map((v, i) => {
+            const a0 = (i / 24) * Math.PI * 2 + 0.02, a1 = ((i + 1) / 24) * Math.PI * 2 - 0.02;
+            return <path key={i} d={a({ innerRadius: 14, outerRadius: 14 + 32 * (v / max) * t + 1, startAngle: a0, endAngle: a1 }) ?? ""} fill={v === max ? "var(--rw-a)" : "var(--rw-fg)"} opacity={v === max ? 1 : 0.4} />;
+          })}
+          <text textAnchor="middle" y="1.5" fontSize="5" fill="var(--rw-fg)" fontWeight="700">24h</text>
+          {[0, 6, 12, 18].map((hh) => <text key={hh} x={Math.sin((hh / 24) * Math.PI * 2) * 49} y={-Math.cos((hh / 24) * Math.PI * 2) * 49 + 1.5} textAnchor="middle" fontSize="3.4" fill="var(--rw-fg)">{String(hh).padStart(2, "0")}</text>)}
+        </g>
+      </svg>
+      <ul className="mt-auto flex flex-col gap-[2cqw] text-[4cqw] font-medium">
+        {s.stats.insights.slice(0, 3).map((x, i) => <Rise key={i} delay={0.6 + i * 0.15} className="border-t border-current/30 pt-[2cqw]">{x}</Rise>)}
+      </ul>
+    </Frame>
+  );
+}
+
+export function EvolutionSlide({ s, cfg, period, progress }: SlideProps) {
+  const m = s.stats.monthly;
+  const max = Math.max(...m.map((x) => x.value), 1);
+  const x = (i: number) => 4 + (92 * i) / Math.max(1, m.length - 1);
+  const y = (v: number) => 52 - (v / max) * 44;
+  const pts = m.map((q, i) => [x(i), y(q.value)] as [number, number]);
+  const d = pts.length > 1 ? line().curve(curveMonotoneX)(pts) ?? "" : "";
+  const peak = m.findIndex((q) => q.month === s.stats.peakMonth!.month);
+  return (
+    <Frame kind="evolution" seed={s.key + "e"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <Words className="display mt-[6cqw] block text-[12cqw]" text="How it unfolded" delay={0.1} />
+      <svg viewBox="0 0 100 64" className="mt-[10cqw] w-full" role="img" aria-label="Activity by month">
+        {pts.length > 1 && <motion.path d={area<[number, number]>().x((q) => q[0]).y0(56).y1((q) => q[1]).curve(curveMonotoneX)(pts) ?? ""} fill="var(--rw-a)" initial={{ opacity: 0 }} animate={{ opacity: 0.22 }} transition={{ delay: 1.2, duration: 0.8 }} />}
+        {pts.length > 1 && <motion.path d={d} fill="none" stroke="var(--rw-a)" strokeWidth={1.4} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.8, ease: "easeInOut", delay: 0.3 }} />}
+        {pts.length === 1 && <rect x={46} y={y(m[0].value)} width={8} height={56 - y(m[0].value)} fill="var(--rw-a)" />}
+        <motion.circle cx={x(peak)} cy={y(m[peak].value)} r={2.2} fill="var(--rw-fg)" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 1.8 }} style={{ transformOrigin: `${x(peak)}px ${y(m[peak].value)}px` }} />
+        {m.map((q, i) => (m.length <= 12 || q.month.endsWith("-01")) && <text key={q.month} x={x(i)} y={62} textAnchor="middle" fontSize="3" fill="var(--rw-fg)" opacity={0.8}>{m.length <= 12 ? fmtMonth(q.month).slice(0, 1) : q.month.slice(0, 4)}</text>)}
+      </svg>
+      <Rise delay={1.6} className="mt-auto text-[4.4cqw] font-medium">
+        Peak: {fmtMonth(s.stats.peakMonth!.month)} with {fmtShort(s.stats.peakMonth!.value, s.unit)}.{s.stats.partialMonth ? ` ${fmtMonth(s.stats.partialMonth)} is still in progress.` : ""}
+        {s.stats.previous?.pctChange != null ? ` Overall ${s.stats.previous.pctChange >= 0 ? "up" : "down"} ${Math.abs(Math.round(s.stats.previous.pctChange))}% on the period before.` : ""}
+      </Rise>
+    </Frame>
+  );
+}
+
+export function ArchetypeSlide({ s, cfg, period, progress }: SlideProps) {
+  const a = s.stats.archetype;
+  return (
+    <Frame kind="archetype" seed={s.key + "a"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <div className="mx-auto mt-[8cqw] size-[42cqw]"><MorphShape id={a.id} color="var(--rw-a)" /></div>
+      <Rise delay={0.2} className="mt-[6cqw] text-[4.6cqw] font-semibold">Your archetype</Rise>
+      <Words className="display block text-[16cqw]" text={a.name} delay={0.3} />
+      <Rise delay={0.9} className="mt-[3cqw] text-[4.2cqw] leading-snug">{a.why}</Rise>
+      <details data-ui className="mt-auto text-[3cqw] opacity-85">
+        <summary className="cursor-pointer font-semibold">How archetypes are decided</summary>
+        <ol className="mt-[1.5cqw] list-decimal pl-[5cqw]">{ARCHETYPE_RULES.map((r) => <li key={r.id} style={{ fontWeight: r.id === a.id ? 800 : 400 }}>{r.name}: {r.rule}</li>)}</ol>
+      </details>
+    </Frame>
+  );
+}
+
+export function MilestonesSlide({ s, cfg, period, progress }: SlideProps) {
+  const ms = s.stats.milestones.slice(-5);
+  return (
+    <Frame kind="milestones" seed={s.key + "m"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <Words className="display mt-[6cqw] block text-[14cqw]" text="Milestones" delay={0.1} />
+      <ol className="relative mt-[8cqw] flex flex-col gap-[6cqw] border-l-[0.8cqw] border-[var(--rw-fg)] pl-[6cqw]">
+        {ms.map((m, i) => (
+          <motion.li key={i} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 + i * 0.18, duration: 0.6 }} className="relative">
+            <span className="absolute -left-[8.2cqw] top-[1cqw] size-[3.4cqw] rounded-full" style={{ background: "var(--rw-a)" }} />
+            <div className="text-[3.6cqw] font-semibold opacity-75">{fmtDay(m.day, { month: "long", day: "numeric", year: "numeric" })}</div>
+            <div className="text-[6.2cqw] font-bold leading-tight">{m.label}</div>
+          </motion.li>
+        ))}
+      </ol>
+    </Frame>
+  );
+}
+
+export function OverviewSlide({ all, cfg, progress }: Omit<SlideProps, "s" | "period">) {
+  return (
+    <Frame kind="overview" seed="overview" cfg={cfg} progress={progress}>
+      <Words className="display block text-[13cqw]" text="One year, several worlds" delay={0.1} />
+      <ul className="mt-[8cqw] flex flex-col gap-[6cqw]">
+        {all.map((s, i) => {
+          const { n, label } = statNumber(s.stats.total, s.unit);
+          return (
+            <Rise key={s.key} delay={0.5 + i * 0.15}>
+              <div className="flex items-center gap-[2cqw] text-[3.8cqw] font-semibold"><span className="size-[3cqw] rounded-full" style={{ background: s.accent }} />{s.label}</div>
+              <div className="flex items-baseline gap-[2cqw]"><Counter value={n} className="display text-[16cqw]" /><span className="text-[5cqw] font-bold">{label}</span></div>
+            </Rise>
+          );
+        })}
+      </ul>
+      <Rise delay={1.3} className="mt-auto text-[3.2cqw] opacity-75">Each platform keeps its own unit, so these numbers are shown side by side and never added together.</Rise>
+    </Frame>
+  );
+}
+
+export function SummaryCard({ sources, period, kinds, ratio, animated = true, inset = false }: { sources: SourceData[]; cfg: RecapConfig; period: string; kinds: Set<SlideKind>; ratio: number; animated?: boolean; inset?: boolean }) {
+  const live = sources.filter((s) => !s.stats.empty);
+  const cols = ratio >= 1 ? Math.max(1, live.length) : 1;
+  const width = ratio < 1 ? 86 : ratio * 100 - 14;
+  const avail = (width - 4 * (cols - 1)) / cols;
+  const demo = live.some((s) => s.demo);
+  const R = ({ children, i }: { children: ReactNode; i: number }) => (animated ? <Rise delay={0.2 + i * 0.12}>{children}</Rise> : <div>{children}</div>);
+  return (
+    <div className="absolute inset-0 flex flex-col justify-between p-[7cqmin] text-[var(--rw-fg)]" style={{ background: "var(--rw-bg)", paddingTop: inset ? "17cqmin" : undefined, paddingBottom: inset ? "26cqmin" : undefined }}>
+      <div className="flex items-center justify-between text-[3.4cqmin] font-bold">
+        <span className="flex items-center gap-[1.6cqmin]"><Chevrons size="4.2cqmin" /> LORE · {period}</span>
+        {demo && <span className="rounded-full border-[0.3cqmin] border-current px-[2cqmin] py-[0.6cqmin]">DEMO DATA</span>}
+      </div>
+      <div className="grid gap-[4cqmin]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {live.map((s, i) => {
+          const { n, label } = statNumber(s.stats.total, s.unit);
+          const st = s.stats;
+          return (
+            <R key={s.key} i={i}>
+              <div className="flex items-center gap-[1.6cqmin] text-[3.2cqmin] font-bold"><span className="size-[2.4cqmin] rounded-full" style={{ background: s.accent }} />{s.label}</div>
+              {kinds.has("total") && <div className="display whitespace-nowrap" style={{ fontSize: `${fit(fmtNumber(n).length, cols > 1 ? 14 : live.length === 1 ? 30 : live.length === 2 ? 20 : 15, avail)}cqmin`, color: "var(--rw-a)" }}>{fmtNumber(n)}</div>}
+              {kinds.has("total") && <div className="text-[3.6cqmin] font-bold">{label}</div>}
+              <div className="mt-[1cqmin] flex flex-col gap-[0.4cqmin] text-[3cqmin] opacity-90">
+                {kinds.has("top") && st.topEntities[0] && <span className="truncate">#1 {PLATFORMS[s.platform].entityNoun.replace(/ies$/, "y").replace(/s$/, "")}: <b>{st.topEntities[0].name}</b></span>}
+                {kinds.has("streak") && <span>Longest streak: <b>{st.longestStreak.length} {st.longestStreak.length === 1 ? "day" : "days"}</b></span>}
+                {kinds.has("archetype") && <span>Archetype: <b>{st.archetype.name}</b></span>}
+              </div>
+            </R>
+          );
+        })}
+      </div>
+      <div className="text-[3cqmin] font-semibold opacity-80">Your data. Your year. Your story.{live.length > 1 ? " Totals are per platform and never summed." : ""}</div>
+    </div>
+  );
+}

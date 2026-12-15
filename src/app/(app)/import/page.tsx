@@ -1,0 +1,169 @@
+"use client";
+import Link from "next/link";
+import { useRef, useState } from "react";
+import { dedupe, ImportError, readFiles } from "@/lib/files";
+import { fmtDay, fmtNumber, fmtShort } from "@/lib/format";
+import { parseFiles } from "@/lib/parsers";
+import { csvColumns, parseCustom } from "@/lib/parsers/custom";
+import { fetchGithubEvents } from "@/lib/parsers/github";
+import { PLATFORMS, SUPPORTED } from "@/lib/platforms";
+import { useStore } from "@/lib/store";
+import type { Dataset, FileEntry, ParseResult, PlatformId, Rec, UnitSpec } from "@/lib/types";
+import { Icon } from "@/components/ui";
+import { DatasetList, HistoryList } from "@/components/Lists";
+
+interface Pending { platform: PlatformId; label: string; unit: UnitSpec; files: string[]; fresh: Rec[]; duplicates: number; result: ParseResult; source: Dataset["source"]; detected: boolean }
+
+export default function ImportPage() {
+  const { recordsFor, addImport } = useStore();
+  const [busy, setBusy] = useState<{ text: string; pct: number } | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [mapping, setMapping] = useState<{ file: FileEntry; columns: string[]; sample: Record<string, string>[] } | null>(null);
+  const [map, setMap] = useState({ ts: "", entity: "", value: "", noun: "rows" });
+  const [gh, setGh] = useState("");
+  const [drag, setDrag] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const stage = async (platform: PlatformId, result: ParseResult, files: string[], source: Dataset["source"], detected: boolean, unit = PLATFORMS[platform].unit, label = PLATFORMS[platform].label) => {
+    const { fresh, duplicates } = dedupe(result.records, await recordsFor(platform));
+    setPending({ platform, label, unit, files, fresh, duplicates, result, source, detected });
+  };
+
+  const handleEntries = async (entries: FileEntry[], source: Dataset["source"]) => {
+    const parsed = parseFiles(entries);
+    const names = entries.map((e) => e.name);
+    if (parsed) {
+      if (!parsed.result.records.length) throw new ImportError(`This looks like ${PLATFORMS[parsed.platform].label} data, but no usable records were found (${parsed.result.skipped} rows skipped).`);
+      return stage(parsed.platform, parsed.result, names, source, true);
+    }
+    const csv = entries.find((e) => /\.csv$/i.test(e.name));
+    if (csv) {
+      const c = csvColumns(csv);
+      if (!c.columns.length) throw new ImportError("This CSV has no header row, so columns can't be mapped.");
+      const guess = c.columns.find((x) => /date|time|when|day/i.test(x)) ?? c.columns[0];
+      setMap({ ts: guess, entity: "", value: "", noun: "rows" });
+      return setMapping({ file: csv, ...c });
+    }
+    throw new ImportError("We couldn't recognise this data. Supported: Spotify streaming history, Discord data packages, GitHub public events, or any CSV you map manually.");
+  };
+
+  const run = async (fn: () => Promise<void>) => {
+    setError(""); setPending(null); setMapping(null);
+    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong reading that file."); } finally { setBusy(null); }
+  };
+
+  const onFiles = (list: FileList | File[]) => run(async () => {
+    const files = [...list];
+    if (!files.length) return;
+    setBusy({ text: "Reading files…", pct: 5 });
+    const entries = await readFiles(files, (d, t) => setBusy({ text: `Read ${d} of ${t} file${t > 1 ? "s" : ""}…`, pct: 10 + (60 * d) / t }));
+    setBusy({ text: "Detecting platform and parsing…", pct: 80 });
+    await new Promise((r) => setTimeout(r, 30)); // let the progress bar paint before the synchronous parse
+    await handleEntries(entries, "file");
+  });
+
+  const onGithub = () => run(async () => {
+    setBusy({ text: "Fetching public activity from api.github.com…", pct: 30 });
+    const f = await fetchGithubEvents(gh.trim());
+    await handleEntries([f], "api");
+  });
+
+  const previewMap = () => run(async () => {
+    if (!mapping) return;
+    const r = parseCustom(mapping.file, { ts: map.ts, entity: map.entity || undefined, value: map.value || undefined, noun: map.noun });
+    if (!r.records.length) { setMapping(mapping); throw new ImportError(`No rows had a readable date in "${map.ts}" (${r.skipped} skipped). Try a different column.`); }
+    await stage("custom", r, [mapping.file.name], "file", false, { kind: "count", noun: map.value ? map.noun.trim() || "units" : "rows" }, mapping.file.name.replace(/\.csv$/i, ""));
+  });
+
+  const confirm = async () => {
+    if (!pending) return;
+    await addImport({ platform: pending.platform, label: pending.label, unit: pending.unit, files: pending.files, fresh: pending.fresh, duplicates: pending.duplicates, skipped: pending.result.skipped, source: pending.source });
+    setPending(null); setMapping(null);
+  };
+
+  const ts = pending?.fresh.map((r) => r.ts) ?? [];
+  const range = ts.length ? `${fmtDay(new Date(Math.min(...ts)).toISOString().slice(0, 10), { month: "short", day: "numeric", year: "numeric" })} – ${fmtDay(new Date(Math.max(...ts)).toISOString().slice(0, 10), { month: "short", day: "numeric", year: "numeric" })}` : "";
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <h1 className="text-4xl font-bold tracking-tight">Import studio</h1>
+      <p className="mt-2 max-w-2xl text-muted">Files are read and parsed in this browser and stored in its local database. Nothing is uploaded to a server. You review exactly what will be kept before anything is saved.</p>
+
+      <section className="mt-8" aria-labelledby="up">
+        <h2 id="up" className="sr-only">Upload files</h2>
+        <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(e.dataTransfer.files); }}
+          className={`grid place-items-center rounded-2xl border-2 border-dashed p-10 text-center transition-colors ${drag ? "border-accent bg-raise" : "border-line"}`}>
+          <Icon name="upload" className="mb-3 size-8 text-muted" />
+          <p className="font-semibold">Drop a .zip, .json or .csv here</p>
+          <p className="mt-1 text-sm text-muted">Up to 300 MB per file. Spotify, Discord and GitHub are detected automatically.</p>
+          <button className="btn btn-primary mt-5" onClick={() => input.current?.click()} disabled={!!busy}>Choose files</button>
+          <input ref={input} type="file" multiple accept=".json,.csv,.zip" hidden aria-label="Choose files to import" onChange={(e) => { if (e.target.files) onFiles(e.target.files); e.target.value = ""; }} />
+        </div>
+        {busy && (
+          <div className="mt-4" role="status"><div className="mb-1 text-sm text-muted">{busy.text}</div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-raise"><div className="h-full bg-accent transition-all" style={{ width: `${busy.pct}%` }} /></div></div>
+        )}
+        {error && <p role="alert" className="mt-4 rounded-lg border border-danger/50 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
+      </section>
+
+      {mapping && (
+        <section className="mt-8 rounded-2xl border border-line p-5" aria-labelledby="mp">
+          <h2 id="mp" className="text-lg font-bold">Map columns for “{mapping.file.name}”</h2>
+          <p className="mt-1 text-sm text-muted">This CSV isn&apos;t a known export. Tell Lore which column is the date; the others are optional.</p>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className="grid gap-1"><span className="label">Date / time column (required)</span>
+              <select className="field" value={map.ts} onChange={(e) => setMap({ ...map, ts: e.target.value })}>{mapping.columns.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label className="grid gap-1"><span className="label">Category column (optional)</span>
+              <select className="field" value={map.entity} onChange={(e) => setMap({ ...map, entity: e.target.value })}><option value="">— none —</option>{mapping.columns.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label className="grid gap-1"><span className="label">Number column (optional; otherwise each row counts as 1)</span>
+              <select className="field" value={map.value} onChange={(e) => setMap({ ...map, value: e.target.value })}><option value="">— none —</option>{mapping.columns.map((c) => <option key={c}>{c}</option>)}</select></label>
+            {map.value && <label className="grid gap-1"><span className="label">What does that number measure?</span><input className="field" value={map.noun} onChange={(e) => setMap({ ...map, noun: e.target.value })} placeholder="km, pages, €…" /></label>}
+          </div>
+          <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-xs"><thead><tr>{mapping.columns.map((c) => <th key={c} className="pr-4 pb-1 font-semibold">{c}</th>)}</tr></thead>
+            <tbody>{mapping.sample.map((r, i) => <tr key={i} className="text-muted">{mapping.columns.map((c) => <td key={c} className="pr-4 py-0.5">{r[c]}</td>)}</tr>)}</tbody></table></div>
+          <button className="btn btn-primary mt-5" onClick={previewMap}>Preview import</button>
+        </section>
+      )}
+
+      {pending && (
+        <section className="mt-8 rounded-2xl border border-line p-5" aria-labelledby="pv">
+          <h2 id="pv" className="text-lg font-bold">Preview: {pending.detected ? `${pending.label} detected` : pending.label}</h2>
+          <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            {[["New records", fmtNumber(pending.fresh.length)], ["Already imported", fmtNumber(pending.duplicates)], ["Skipped (unreadable)", fmtNumber(pending.result.skipped)], ["Date range", range || "—"]].map(([k, v]) => (
+              <div key={k}><dt className="label">{k}</dt><dd className="mt-0.5 text-xl font-bold">{v}</dd></div>
+            ))}
+          </dl>
+          {pending.result.warnings.map((w) => <p key={w} className="mt-3 text-sm text-muted">ⓘ {w}</p>)}
+          <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="label"><tr><th className="pb-1">When (UTC)</th><th>{PLATFORMS[pending.platform].entityNoun}</th><th>{PLATFORMS[pending.platform].itemNoun}</th><th>Value</th></tr></thead>
+            <tbody>{pending.fresh.slice(0, 5).map((r, i) => <tr key={i} className="border-t border-line"><td className="py-1.5 pr-4 text-muted">{new Date(r.ts).toISOString().slice(0, 16).replace("T", " ")}</td><td className="pr-4">{r.entity}</td><td className="pr-4">{r.item ?? "—"}</td><td>{fmtShort(r.value, pending.unit)}</td></tr>)}</tbody></table></div>
+          <p className="mt-4 rounded-lg bg-raise p-3 text-sm"><b>What will be stored:</b> timestamp, {PLATFORMS[pending.platform].entityNoun.replace(/ies$/, "y").replace(/s$/, "")} name{pending.platform === "custom" ? "" : `, ${PLATFORMS[pending.platform].itemNoun.replace(/s$/, "")} name`} and the amount. {pending.platform === "discord" ? "Message text, attachments and DM participant names are never read." : "Nothing else from the file is kept."}</p>
+          <div className="mt-5 flex gap-3">
+            <button className="btn btn-primary" disabled={!pending.fresh.length} onClick={confirm}>{pending.fresh.length ? `Import ${fmtNumber(pending.fresh.length)} records` : "Nothing new to import"}</button>
+            <button className="btn" onClick={() => setPending(null)}>Cancel</button>
+          </div>
+        </section>
+      )}
+
+      <section className="mt-10 grid gap-6 md:grid-cols-[1fr_1fr]" aria-labelledby="gh">
+        <div>
+          <h2 id="gh" className="text-lg font-bold">GitHub: fetch public activity</h2>
+          <p className="mt-1 text-sm text-muted">Reads <code>api.github.com/users/&lt;name&gt;/events/public</code> straight from your browser. No login or token, so only public activity from roughly the last 90 days (max 300 events) is available.</p>
+          <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); onGithub(); }}>
+            <input className="field" placeholder="username" value={gh} onChange={(e) => setGh(e.target.value)} aria-label="GitHub username" />
+            <button className="btn" disabled={!gh.trim() || !!busy}>Fetch</button>
+          </form>
+        </div>
+        <div>
+          <h2 className="text-lg font-bold">How to get your files</h2>
+          <ul className="mt-2 grid gap-2 text-sm text-muted">{SUPPORTED.map((p) => <li key={p}><b className="text-fg">{PLATFORMS[p].label}:</b> {PLATFORMS[p].howTo}</li>)}</ul>
+          <p className="mt-3 text-xs text-muted">HTML, TXT and XLSX exports aren&apos;t supported yet.</p>
+        </div>
+      </section>
+
+      <section className="mt-12"><h2 className="mb-3 text-lg font-bold">Imported datasets</h2><DatasetList /></section>
+      <section className="mt-10"><h2 className="mb-3 text-lg font-bold">Import history</h2><HistoryList /></section>
+      <p className="mt-10 text-sm text-muted">Ready? <Link href="/studio" className="underline">Create a Wrapped</Link></p>
+    </div>
+  );
+}
