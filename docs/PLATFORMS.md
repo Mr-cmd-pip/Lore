@@ -1,5 +1,7 @@
 # Platforms: formats, status and limits
 
+**Beta note (v0.9.0-beta.1).** `private-data/` held no real exports when this beta was cut, so Spotify, Discord, GitHub, YouTube, Netflix, Letterboxd and Strava are labelled **Experimental** in the app. They are fixture-tested only. As soon as a real export is available it is validated locally (aggregate counts and date ranges only, compared with an independent count) and the label changes. No export content is ever committed.
+
 **Status key.** *Verified* = tested against a real export. *Documented* = built from public descriptions of the export, with synthetic test fixtures only. **Only ChatGPT is *Verified*, and only against one real export (below).** Lore must not claim real-world compatibility until real exports are tested (drop them in git-ignored `private-data/` and run them locally).
 
 Format sources are community documentation (tutorials, parser projects), not official specs; none of these services publishes a stable schema. Parsers therefore match on header/field names, tolerate missing optional fields, and count unreadable rows as *skipped* rather than guessing.

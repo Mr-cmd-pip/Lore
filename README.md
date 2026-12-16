@@ -18,16 +18,31 @@ npx playwright test --project=firefox --project=webkit   # other engines
 - **Recaps** with a 9:16 story viewer, studio, multi-platform recaps (units never summed). **Export Studio:** PNG (9:16, 1:1, 4:5, 16:9, up to 4K, zip for several slides), video, per-slide PDF, with live preview.
 - **Lore features:** Life Lore (chaptered cross-platform story), Timeline, Lore vs. Lore (months/quarters/years/custom, refuses unfair comparisons), Lore Identity (ten rule-based identities with visible rules and per-card export), Loreprint (six deterministic generative styles, PNG + metadata-free SVG).
 - **Guided import** with diagnostics: detected platform, coverage, duplicates, skipped rows, unsupported fields, cancel and retry.
-- **Optional cloud:** guest / private / account modes, consent-based sync of derived stats only, public share links (`/r/…`) showing only approved statistics.
+- **Optional cloud (built, off in beta builds):** guest / private / account modes, consent-based sync of derived stats only, public share links (`/r/…`) showing only approved statistics.
 
-## Honest status
-- **No platform parser has been verified against a real export yet.** Layouts come from community documentation; see `docs/PLATFORMS.md`. Real-export testing belongs in git-ignored `private-data/`.
-- Supabase schema/RLS is tested on PGlite, **not** yet on a running Supabase stack; sign-in, GitHub OAuth and sync were never exercised live. See `docs/SUPABASE.md`, `docs/OAUTH.md`.
-- Release status and feature classification: `RELEASE_CHECKLIST.md`.
-- Not built: Reddit, MAL/AniList, Last.fm, Steam, Instagram/TikTok importers; WebCodecs/MP4 muxing; per-link OG images. See `PROGRESS.md` and `REPORT.md`.
+## Honest status (v0.9.0-beta.1, private beta)
+- **Only the ChatGPT importer has met a real export** (one export, counts and date range matched). Spotify, Discord, GitHub, Netflix, YouTube, Letterboxd and Strava are fixture-tested and labelled *Experimental*. See `docs/PLATFORMS.md`.
+- **Accounts, sync, OAuth sign-in and public share links are switched off** in beta and production builds (`NEXT_PUBLIC_LORE_CHANNEL`), because they have not been run against a live Supabase stack. Schema and RLS are tested on PGlite only. See `docs/SUPABASE.md`, `docs/SECURITY.md`.
+- Video and PDF export are experimental and browser-dependent. See `docs/EXPORT.md`.
+- Full feature classification and release gates: `RELEASE_CHECKLIST.md`. Not built: Reddit, MAL/AniList, Last.fm, Steam, Instagram/TikTok importers (any of them can be imported as CSV through the column mapper).
+
+## Privacy
+Files are parsed in your browser and stored in its IndexedDB (database `rewind`). Nothing is uploaded. No analytics, no tracking, no error reporting. The only request Lore makes on its own initiative is GitHub public activity when you press Fetch. Delete everything in Settings. The in-app **Help & feedback** page builds a bug report you can read before sharing it.
+
+## Screenshots
+Generated from the built-in demo data (no personal data): `e2e/visual.spec.ts-snapshots/` (macOS baselines for every platform slide and the studio at 390×844).
+
+## Environment variables
+None are needed. See `.env.example` and `docs/DEPLOY.md` (channel gate, Supabase, OAuth, Upstash).
+
+## Testing
+`npm run lint` · `npx tsc --noEmit` · `npm test` (Vitest) · `npm run test:e2e` (desktop + mobile) · `--project=firefox|webkit|visual` · `npm run test:e2e:video` (serial) · `scripts/verify-supabase-local.sh` (needs Docker; not yet run).
+
+## Roadmap
+Real-export validation for each importer · live Supabase/OAuth verification, then enabling cloud · Linux visual baselines from CI · nonce CSP only if pages become dynamic · further importers once real exports exist.
 
 ## Docs
-`RELEASE_CHECKLIST.md` · `PROGRESS.md` (decisions, milestones) · `REPORT.md` (final report) · `docs/SUPABASE.md` · `docs/OAUTH.md` · `docs/PLATFORMS.md` · `docs/EXPORT.md` · `docs/DEPLOY.md` · `/privacy` page.
+`CHANGELOG.md` · `RELEASE_CHECKLIST.md` · `PROGRESS.md` (decisions, milestones) · `REPORT.md` (final report) · `docs/SECURITY.md` · `docs/PERFORMANCE.md` · `docs/SUPABASE.md` · `docs/OAUTH.md` · `docs/PLATFORMS.md` · `docs/EXPORT.md` · `docs/DEPLOY.md` · `/privacy` page.
 
 ## Layout
 `src/lib` pure logic (parsers, analytics, lore, share, cloud, oauth, providers) · `src/components` UI · `src/app` routes · `supabase/` migrations + RLS tests · `e2e/` Playwright.

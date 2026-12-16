@@ -1,35 +1,55 @@
-# Deploying Lore (Vercel + Supabase)
+# Deploying Lore (Vercel)
 
-Nothing here has been run for you: no project, deployment or paid service was created. Guest mode needs **no** environment variables; every step below is only for accounts/integrations.
+Nothing here has been run for you: no repository, project, deployment or paid service exists. **Do not deploy without your own decision.** A beta deployment needs **no environment variables at all**; it is a static-first Next.js app and guest mode is entirely in the browser.
+
+## Three configurations
+| | Local dev | Private beta (recommended first deploy) | Public production |
+|---|---|---|---|
+| `NEXT_PUBLIC_LORE_CHANNEL` | unset (= `development`) | `beta` (also the default of any production build) | `production` |
+| Cloud (accounts, sync, sharing, OAuth) | on if Supabase vars are set | **off**, even if Supabase vars exist | **off** until `NEXT_PUBLIC_LORE_CLOUD=verified` |
+| Supabase / OAuth vars | optional | leave unset | only after `docs/SUPABASE.md` live checks pass |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` | the beta URL (sitemap, OG, canonical) | the public URL |
+| Access control | n/a | Vercel Deployment Protection (password or SSO) on the project | none |
+| CSP / HSTS | CSP off in dev | on | on |
+
+Private beta = a Vercel project with Deployment Protection enabled, so only people you invite can open it. That is the safest way to collect real-user feedback before anything is public.
 
 ## 1. Build locally first
 ```bash
 npm ci && npx tsc --noEmit && npm run lint && npm test && npm run build
 ```
+The app builds and starts with **no** environment variables (checked: `next build` and `next start` with an empty environment).
 
-## 2. Supabase (optional, for accounts, sync, sharing)
-Follow `docs/SUPABASE.md`: create a **new, dedicated** project (never an existing one), push `supabase/migrations`, configure auth URLs. Then `docs/OAUTH.md` for Google/GitHub sign-in and the GitHub activity integration.
-
-## 3. Environment variables (Vercel → Project → Settings → Environment Variables)
-| Variable | Scope | Needed for |
+## 2. Variables (Vercel → Settings → Environment Variables)
+| Variable | Scope | Purpose |
 |---|---|---|
-| `NEXT_PUBLIC_SITE_URL` | all | canonical URLs, sitemap, OAuth callbacks (no trailing slash) |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | all | accounts, sync, `/r/[slug]` |
-| `SUPABASE_SERVICE_ROLE_KEY` | **server only** | account deletion, GitHub token storage |
-| `TOKEN_ENCRYPTION_KEY` | **server only** | `openssl rand -base64 32` |
-| `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET` | server only | GitHub activity integration |
-Never prefix secrets with `NEXT_PUBLIC_`. The CSP's `connect-src` is derived from `NEXT_PUBLIC_SUPABASE_URL` at build time, so set it **before** building.
+| `NEXT_PUBLIC_SITE_URL` | all | canonical URLs, sitemap, OG (no trailing slash) |
+| `NEXT_PUBLIC_LORE_CHANNEL` | all | `beta` or `production` |
+| `NEXT_PUBLIC_LORE_CLOUD` | all | `verified` only after live Supabase checks |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | all | accounts (inert while cloud is off) |
+| `SUPABASE_SERVICE_ROLE_KEY`, `TOKEN_ENCRYPTION_KEY`, `GITHUB_OAUTH_*` | **server only** | account deletion, GitHub integration |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | server only | shared rate limiting (free tier works; optional) |
+`NEXT_PUBLIC_*` values are compiled into the build, so change them **before** building. Never prefix a secret with `NEXT_PUBLIC_`.
 
-## 4. Deploy
-`vercel` (preview) then `vercel --prod`, or connect a Git remote you create yourself. Set the same variables for Preview if you want accounts there (use a separate Supabase project and GitHub OAuth app per environment; OAuth Apps allow one callback URL).
+## 3. Deploy (when you decide to)
+1. Push to a Git remote you create, then import it in Vercel; or run `vercel` for a preview. Framework preset: Next.js; defaults are correct (`npm run build`).
+2. Turn on Deployment Protection for the private beta.
+3. Set `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_LORE_CHANNEL=beta`, redeploy.
 
-## 5. After deploy: checklist
-- `/` loads; `/privacy`, `/sitemap.xml`, `/robots.txt`, `/opengraph-image` respond.
-- Response headers include CSP, HSTS, `X-Frame-Options: DENY` (`curl -I`).
-- Guest import works with DevTools → Network showing no third-party requests.
-- With Supabase configured: magic-link sign-in, delete-account, share link create/revoke.
-- Add edge rate limiting (Vercel Firewall) for `/api/*` and `/r/*`: in-app limits are per-instance only.
+## 4. After deploy
+- `/`, `/privacy`, `/help`, `/wrapped/demo`, `/sitemap.xml`, `/robots.txt`, `/opengraph-image` respond; an unknown path shows the Lore 404 page.
+- `curl -I` shows CSP, HSTS, `X-Frame-Options: DENY`, `nosniff`.
+- Import a sample file with DevTools → Network open: only same-origin requests.
+- Settings shows accounts as unavailable; `/login` explains why; `/r/anything` says the link is unavailable.
+- Check on a phone: top navigation scrolls, import and the viewer fit without horizontal scroll.
 
-## Known deployment limits
-- CSP allows `'unsafe-inline'` scripts (Next bootstrap + theme script). Nonce-based CSP is a hardening follow-up.
-- No error reporting or analytics are installed by design.
+## Rollback
+- **Vercel:** Deployments → pick the previous good deployment → Promote to Production (instant, no rebuild), or `vercel rollback`.
+- **Git:** `git revert <commit>` and push; never force-push main.
+- **Data:** user data lives only in each person's browser, so a rollback cannot lose it. A schema or Dexie-style migration is not involved (IndexedDB DB `rewind` is unchanged since v0.1).
+- **Bad cloud config:** unset `NEXT_PUBLIC_LORE_CLOUD` and redeploy; all cloud features turn off.
+
+## Known limits
+- `script-src` keeps `'unsafe-inline'` (see `docs/SECURITY.md`).
+- In-app rate limits are per-instance unless Upstash is configured; add Vercel Firewall rules for `/api/*`.
+- No analytics or error reporting is installed, by design. Learn about problems from the Help page's report and from `get_runtime_errors`/logs in Vercel.

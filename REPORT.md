@@ -50,7 +50,7 @@ Baseline commit preserved: ab95552. No remote repository was created.
 - Platforms: Reddit, MAL/AniList, Last.fm, Steam (not representable without inventing dates), Instagram/TikTok. Reasons in `docs/PLATFORMS.md`.
 - Spotify/Discord OAuth (deliberately export-only, see `docs/OAUTH.md`); Google/GitHub sign-in and magic link are coded but never exercised.
 - Per-link OG images, WebCodecs MP4, CI jobs for Firefox/WebKit/axe, Linux visual baselines.
-- Known export limits: non-9:16 exports centre a portrait card; video uses cross-fade/push-in, not live slide-in motion; DOM and canvas backdrops are twin implementations kept in sync by tests of the shared geometry; PDF goes through the browser print dialog.
+- Known export limits: video uses cross-fade/push-in, not live slide-in motion; DOM and canvas backdrops are twin implementations kept in sync by tests of the shared geometry; PDF goes through the browser print dialog.
 
 ## Unverified claims to resolve
 1. **No parser has met a real export.** Spotify/Discord/GitHub were built from documented/known layouts; the five new platforms from community docs. Put real exports in `private-data/` (git-ignored) and run them locally.

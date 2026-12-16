@@ -165,7 +165,7 @@ test("modes: guest by default, account unavailable without Supabase, private mod
   await page.goto("/settings");
   await expect(page.getByRole("radio", { name: /^Guest/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /^Account/ })).toBeDisabled();
-  await expect(page.getByText(/no Supabase project configured/).first()).toBeVisible();
+  await expect(page.getByText(/Accounts, sync and public share links/).first()).toBeVisible();
   await page.getByRole("radio", { name: /^Private/ }).check();
   await expect.poll(() => page.evaluate(() => new Promise((res) => {
     const r = indexedDB.open("rewind");
@@ -177,7 +177,7 @@ test("modes: guest by default, account unavailable without Supabase, private mod
 
 test("login page explains itself and keeps guest mode one click away", async ({ page }) => {
   await page.goto("/login");
-  await expect(page.getByText(/Accounts aren.t enabled on this deployment/)).toBeVisible();
+  await expect(page.getByText(/Accounts, sync and public share links/)).toBeVisible();
   await page.getByRole("link", { name: "Continue as guest" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 });
