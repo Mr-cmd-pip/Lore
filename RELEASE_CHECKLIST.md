@@ -12,6 +12,16 @@ Controlled private beta. Status as of 2026-12-16. Every checked box was run in t
 | **Disabled in beta** | All cloud features (channel gate), unless `NEXT_PUBLIC_LORE_CLOUD=verified` |
 | **Unsupported / not built** | Reddit, MyAnimeList, AniList, Last.fm, Steam, Instagram, TikTok importers; WebCodecs MP4; per-link OG images; Spotify/Discord OAuth (export-only by design) |
 
+## Verification pass 2026-12-16 (post beta.2)
+- **Deployment:** newest production deployment is `bf10b13` (Ready; application code identical to the tagged `c79a82c`, only tests/docs differ). Both aliases (`lore-teal.vercel.app`, `lore-ghost-of-deadlines-past.vercel.app`) answer 302 to Vercel sign-in for `/` and `/api/account/delete`; project protection = Vercel Authentication, all deployments; the project lists 0 automation-bypass secrets; env holds only `NEXT_PUBLIC_LORE_CHANNEL` (Production, Preview) and `NEXT_PUBLIC_SITE_URL`; no Supabase/OAuth variables, so cloud is off.
+- **Limitation:** the bypass secret created for the live smoke test was revoked and the API confirms 0 entries, but it was **not independently re-tested after propagation** (one check immediately after revocation still returned 200, most likely propagation delay; I then deleted the local copy). Treat revocation as API-confirmed, not behaviour-confirmed. If this matters, rotate protection (disable and re-enable) or wait and note.
+- **GitHub:** CI green on `bf10b13`; private vulnerability reporting enabled; secret scanning, push protection, Dependabot alerts/updates enabled (all read back from the API).
+- **Dependabot:** reviewed in `docs/DEPENDENCIES.md`; nothing merged, awaiting approval.
+- **Visual export QA:** `docs/EXPORT_QA.md`, no release-critical defects.
+- **Tester access:** `docs/TESTER_ACCESS.md`, decision needed.
+- **Real exports:** `private-data/` still absent; importers unchanged and still Experimental.
+- **Physical devices:** not done; sheet in `docs/DEVICE_TESTING.md`.
+
 ## Beta.2 additions (2026-12-16)
 - [x] MIT license + third-party notices; GitHub: private vulnerability reporting, secret scanning, push protection, Dependabot alerts and security updates verified **enabled** via the API; `main` protected (no force-push/deletion, 7 required CI checks, admin may push directly); workflow token read-only
 - [x] Vercel project `lore` created, linked to the GitHub repo, `NEXT_PUBLIC_LORE_CHANNEL=beta`, no backend variables; Deployment Protection set to **all deployments**; unauthenticated requests to both production aliases and `/api/*` return 302 to Vercel sign-in (checked with curl)

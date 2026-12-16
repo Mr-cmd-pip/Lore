@@ -1,5 +1,8 @@
 # Lore: implementation report
 
+## Post-beta.2 validation (2026-12-16)
+Deployment and security re-verified (`RELEASE_CHECKLIST.md`), Dependabot reviewed (`docs/DEPENDENCIES.md`), exports visually inspected (`docs/EXPORT_QA.md`), tester access options (`docs/TESTER_ACCESS.md`), UAT plan, device sheet, v1.0 criteria (`docs/V1_READINESS.md`: **not ready**, blocked on devices and tester feedback), portfolio kit (`docs/PORTFOLIO.md`, `docs/CASE_STUDY.md`). Real exports and physical devices remain unavailable.
+
 ## v0.9.0-beta.1 (release candidate), 2026-12-16
 Controlled private beta; no new product features. Details: `CHANGELOG.md`, `RELEASE_CHECKLIST.md`, `docs/SECURITY.md`, `docs/PERFORMANCE.md`, `docs/DEPLOY.md`.
 

@@ -3,6 +3,8 @@
 Thank you for testing. Lore is a **private beta**; things will be rough. **You never need to send anyone your raw exports, messages, titles or screenshots of your data.** Everything below works with counts and a locally built report.
 
 ## 1. Access
+(How the organiser grants access is described in `docs/TESTER_ACCESS.md`; a structured session script is in `docs/UAT_PLAN.md`; phone/desktop checks are in `docs/DEVICE_TESTING.md`.)
+
 Open the beta link you were sent (it is behind Vercel sign-in; you may need a free Vercel account the organiser has invited). Use a current Chrome, Edge, Firefox or Safari. Your data stays in *that browser on that device*: a different browser or a cleared cache starts empty.
 
 ## 2. Get your data
