@@ -1,7 +1,7 @@
 import { open } from "@/lib/oauth/crypto";
 import { CONTRIBUTIONS_QUERY, parseYear, toDataset, type YearData } from "@/lib/oauth/github";
 import { integrationContext } from "@/lib/oauth/server";
-import { rateLimit, sameOrigin } from "@/lib/security";
+import { limit, sameOrigin } from "@/lib/security";
 
 const YEARS = 5;
 
@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   if (!sameOrigin(req)) return Response.json({ error: "Bad origin." }, { status: 403 });
   const ctx = await integrationContext();
   if ("error" in ctx) return ctx.error;
-  if (!rateLimit(`gh-sync:${ctx.user.id}`, 10, 3_600_000)) return Response.json({ error: "Too many syncs. Try again later." }, { status: 429 });
+  if (!(await limit(`gh-sync:${ctx.user.id}`, 10, 3_600_000))) return Response.json({ error: "Too many syncs. Try again later." }, { status: 429 });
 
   const { data: row } = await ctx.admin.from("connected_accounts").select("id, display_name, access_token_enc").eq("user_id", ctx.user.id).eq("provider", "github").maybeSingle();
   const token = row?.access_token_enc ? open(row.access_token_enc, ctx.key) : null;

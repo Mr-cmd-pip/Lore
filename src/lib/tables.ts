@@ -1,6 +1,6 @@
 import JSZip from "jszip";
 import Papa from "papaparse";
-import { ImportError, LIMITS, safeEntries } from "./files";
+import { ImportError, inflateCapped, LIMITS, safeEntries } from "./files";
 import type { FileEntry } from "./types";
 
 /**
@@ -41,12 +41,11 @@ export async function xlsxToCsvs(buf: ArrayBuffer, base: string): Promise<FileEn
   let zip: JSZip;
   try { zip = await JSZip.loadAsync(buf); } catch { throw new ImportError(`"${base}" isn't a valid .xlsx file.`); }
   const files = await safeEntries(zip, /^xl\/(workbook\.xml|styles\.xml|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/);
+  const budget = { left: LIMITS.totalBytes };
   const text = async (name: string) => {
     const e = files.find((f) => f.name === name);
     if (!e) return "";
-    const s = await e.async("string");
-    if (s.length > LIMITS.entryBytes) throw new ImportError("A spreadsheet part is too large.");
-    return s;
+    return inflateCapped(e, LIMITS.entryBytes, budget);
   };
   const workbook = await text("xl/workbook.xml");
   const epoch1904 = /<workbookPr\b[^>]*date1904="(1|true)"/.test(workbook);

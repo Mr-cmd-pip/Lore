@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { cloudStatus } from "@/lib/cloud/config";
 import { useAuth } from "@/lib/cloud/auth";
 import { useStore } from "@/lib/store";
 import { Logo } from "@/components/ui";
@@ -29,7 +30,7 @@ function Login() {
       {failed && <p role="alert" className="rounded-lg border border-danger/50 bg-danger/10 p-3 text-sm text-danger">That sign-in link didn&apos;t work or has expired. Please try again.</p>}
 
       {!configured ? (
-        <p className="rounded-lg bg-raise p-4 text-sm">Accounts aren&apos;t enabled on this deployment (no Supabase project is configured). You can keep using Lore as a guest.</p>
+        <p className="rounded-lg bg-raise p-4 text-sm">{cloudStatus().message} You can keep using Lore as a guest.</p>
       ) : mode === "private" ? (
         <div className="rounded-lg bg-raise p-4 text-sm"><p>Private mode is on, so Lore makes no cloud connections, including sign-in.</p>
           <button className="btn mt-3" onClick={() => setMode("account")}>Turn off Private mode</button></div>

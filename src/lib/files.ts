@@ -20,17 +20,45 @@ export function isSafeEntryName(name: string): boolean {
 export class ImportError extends Error {}
 
 /** Extracts only .json/.csv entries after checking counts, names and declared sizes. Declared sizes are re-checked by JSZip while inflating. */
-export async function readZip(buf: ArrayBuffer, prefix = ""): Promise<FileEntry[]> {
-  const wanted = await safeEntries(await JSZip.loadAsync(buf), READABLE);
+export async function readZip(buf: ArrayBuffer, prefix = "", limits = LIMITS): Promise<FileEntry[]> {
+  const wanted = await safeEntries(await JSZip.loadAsync(buf), READABLE, limits);
   const out: FileEntry[] = [];
-  for (const e of wanted) out.push({ name: prefix + e.name, text: await e.async("string") });
+  const budget = { left: limits.totalBytes };
+  for (const e of wanted) out.push({ name: prefix + e.name, text: await inflateCapped(e, limits.entryBytes, budget) });
   return out;
 }
 
+/**
+ * Inflates one entry as a stream and stops the moment the REAL output passes the per-entry cap or the shared total budget.
+ * Declared sizes in a ZIP are attacker-controlled; `entry.async()` would inflate a forged "1 KB" entry to gigabytes before noticing.
+ */
+export function inflateCapped(entry: JSZip.JSZipObject, entryBytes: number, budget: { left: number }): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Uint8Array[] = [];
+    let n = 0, dead = false;
+    const stream = (entry as unknown as { internalStream(t: "uint8array"): { on(ev: string, f: (x: never) => void): unknown; pause(): unknown; resume(): unknown } }).internalStream("uint8array"); // present in JSZip 3 but missing from its typings
+    const fail = (m: string) => { if (dead) return; dead = true; stream.pause(); chunks.length = 0; reject(new ImportError(m)); };
+    stream.on("data", ((c: Uint8Array) => {
+      if (dead) return;
+      n += c.length; budget.left -= c.length;
+      if (n > entryBytes) return fail(`"${entry.name}" expands to more than the ${entryBytes / 1048576} MB per-file limit and was rejected.`);
+      if (budget.left < 0) return fail("This ZIP expands to more than the total size limit and was rejected.");
+      chunks.push(c);
+    }) as (x: never) => void);
+    stream.on("error", ((e: Error) => fail(`"${entry.name}" couldn't be read: ${e.message}`)) as (x: never) => void);
+    stream.on("end", () => {
+      if (dead) return;
+      const all = new Uint8Array(n); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+      resolve(new TextDecoder("utf-8").decode(all));
+    });
+    stream.resume();
+  });
+}
+
 /** Applies the entry-count, name and size checks, and returns the non-directory entries whose names match `pick`. */
-export async function safeEntries(zip: JSZip, pick: RegExp) {
+export async function safeEntries(zip: JSZip, pick: RegExp, limits = LIMITS) {
   const entries = Object.values(zip.files).filter((e) => !e.dir);
-  if (entries.length > LIMITS.entries) throw new ImportError(`This ZIP has ${entries.length} files; the limit is ${LIMITS.entries}.`);
+  if (entries.length > limits.entries) throw new ImportError(`This ZIP has ${entries.length} files; the limit is ${limits.entries}.`);
   let total = 0;
   const wanted = [];
   for (const e of entries) {
@@ -38,9 +66,9 @@ export async function safeEntries(zip: JSZip, pick: RegExp) {
     const declared = (e as unknown as { unsafeOriginalName?: string }).unsafeOriginalName ?? e.name;
     if (!isSafeEntryName(declared)) throw new ImportError(`This ZIP contains an unsafe path ("${declared}") and was rejected.`);
     const size = (e as unknown as { _data?: { uncompressedSize?: number } })._data?.uncompressedSize ?? 0;
-    if (size > LIMITS.entryBytes) throw new ImportError(`"${e.name}" is larger than the ${LIMITS.entryBytes / 1048576} MB per-file limit.`);
+    if (size > limits.entryBytes) throw new ImportError(`"${e.name}" is larger than the ${limits.entryBytes / 1048576} MB per-file limit.`);
     total += size;
-    if (total > LIMITS.totalBytes) throw new ImportError("This ZIP expands to more than the 600 MB limit and was rejected.");
+    if (total > limits.totalBytes) throw new ImportError("This ZIP expands to more than the total size limit and was rejected.");
     if (pick.test(e.name)) wanted.push(e);
   }
   return wanted;

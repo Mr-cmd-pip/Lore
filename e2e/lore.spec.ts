@@ -130,6 +130,9 @@ test("settings can permanently delete all data", async ({ page }) => {
   await page.getByLabel("Type DELETE to confirm").fill("DELETE");
   await page.getByRole("button", { name: /Permanently delete/ }).click();
   await expect(page.getByText("All local data was deleted.")).toBeVisible();
+  // not just an empty UI: no record, dataset, log, recap or saved mapping is left in the database
+  const left = await page.evaluate(() => new Promise<number>((res) => { const r = indexedDB.open("rewind"); r.onsuccess = () => { const db = r.result; let n = 0; const names = [...db.objectStoreNames]; if (!names.length) { db.close(); return res(0); } const tx = db.transaction(names, "readonly"); for (const s of names) { const c = tx.objectStore(s).count(); c.onsuccess = () => { n += c.result; }; } tx.oncomplete = () => { db.close(); res(n); }; }; }));
+  expect(left).toBe(0);
   await page.goto("/dashboard");
   await expect(page.getByText("No datasets yet.")).toBeVisible();
 });

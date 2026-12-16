@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { SharePanel } from "./SharePanel";
 import { GithubConnect } from "./GithubConnect";
+import { cloudStatus } from "@/lib/cloud/config";
 import { useAuth } from "@/lib/cloud/auth";
 import type { Mode } from "@/lib/cloud/config";
 import { describeSnapshot, pushRecaps, snapshotOf, syncableSources, type CloudRecapRow, type RecapSnapshot } from "@/lib/cloud/sync";
@@ -51,7 +52,7 @@ export function CloudPanel() {
             <span><b>{m.title}</b><span className="block text-sm text-muted">{m.body}</span></span>
           </label>
         ))}
-        {!auth.configured && <p className="text-sm text-muted">Account mode is unavailable here: this deployment has no Supabase project configured.</p>}
+        {!auth.configured && <p className="text-sm text-muted" role="note">{cloudStatus().message}</p>}
       </fieldset>
 
       {mode === "account" && auth.configured && !signedIn && !auth.loading && (

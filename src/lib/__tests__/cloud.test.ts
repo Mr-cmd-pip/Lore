@@ -96,3 +96,52 @@ describe("security helpers", () => {
     });
   });
 });
+
+describe("shared rate limiting adapter", () => {
+  const env = { UPSTASH_REDIS_REST_URL: "https://rl.example", UPSTASH_REDIS_REST_TOKEN: "t0ken" };
+  const reply = (n: number) => new Response(JSON.stringify([{ result: n }, { result: 1 }]), { status: 200 });
+  beforeEach(__resetRateLimit);
+  it("reports instance mode unless both env vars are set (never described as distributed)", async () => {
+    const { rateLimitMode } = await import("../security");
+    expect(rateLimitMode({})).toBe("instance");
+    expect(rateLimitMode({ UPSTASH_REDIS_REST_URL: "x" })).toBe("instance");
+    expect(rateLimitMode(env)).toBe("shared");
+  });
+  it("uses the shared counter: INCR + PEXPIRE NX in one authenticated pipeline, allows up to the limit", async () => {
+    const { limit } = await import("../security");
+    const calls: { url: string; init: RequestInit }[] = [];
+    let n = 0;
+    const f = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return reply(++n); }) as unknown as typeof fetch;
+    expect([await limit("u1", 2, 1000, env, f), await limit("u1", 2, 1000, env, f), await limit("u1", 2, 1000, env, f)]).toEqual([true, true, false]);
+    expect(calls[0].url).toBe("https://rl.example/pipeline");
+    expect((calls[0].init.headers as Record<string, string>).Authorization).toBe("Bearer t0ken");
+    expect(JSON.parse(calls[0].init.body as string)).toEqual([["INCR", "lore:rl:u1"], ["PEXPIRE", "lore:rl:u1", 1000, "NX"]]);
+  });
+  it("falls back to the per-instance limiter (not fail-open) when the shared store is down or replies badly", async () => {
+    const { limit } = await import("../security");
+    const down = (async () => { throw new Error("network"); }) as unknown as typeof fetch;
+    const bad = (async () => new Response("nope", { status: 500 })) as unknown as typeof fetch;
+    expect([await limit("d", 2, 60000, env, down), await limit("d", 2, 60000, env, down), await limit("d", 2, 60000, env, down)]).toEqual([true, true, false]);
+    expect([await limit("e", 1, 60000, env, bad), await limit("e", 1, 60000, env, bad)]).toEqual([true, false]);
+  });
+});
+
+describe("release channel gate", () => {
+  it("beta and production builds keep cloud off even with Supabase configured, until explicitly verified", async () => {
+    const keep = { ...process.env };
+    try {
+      process.env.NEXT_PUBLIC_SUPABASE_URL = "http://x"; process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "k";
+      const { cloudConfigured, cloudStatus } = await import("../cloud/config");
+      process.env.NEXT_PUBLIC_LORE_CHANNEL = "beta"; delete process.env.NEXT_PUBLIC_LORE_CLOUD;
+      expect(cloudConfigured()).toBe(false); expect(cloudStatus().state).toBe("held-back");
+      process.env.NEXT_PUBLIC_LORE_CHANNEL = "production";
+      expect(cloudConfigured()).toBe(false);
+      process.env.NEXT_PUBLIC_LORE_CLOUD = "verified";
+      expect(cloudConfigured()).toBe(true); expect(cloudStatus().state).toBe("on");
+      process.env.NEXT_PUBLIC_LORE_CHANNEL = "development"; delete process.env.NEXT_PUBLIC_LORE_CLOUD;
+      expect(cloudConfigured()).toBe(true);
+      delete process.env.NEXT_PUBLIC_SUPABASE_URL; delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+      expect(cloudStatus().state).toBe("unconfigured");
+    } finally { for (const k of Object.keys(process.env)) if (!(k in keep)) delete process.env[k]; Object.assign(process.env, keep); }
+  });
+});

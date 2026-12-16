@@ -30,7 +30,7 @@ export function PublicView({ slug }: { slug: string }) {
       {state.status === "loading" && <p role="status" className="text-muted">Loading…</p>}
       {state.status === "gone" && (
         <div><h1 className="text-3xl font-bold">This recap isn&apos;t available</h1>
-          <p className="mt-2 text-muted">The link may be mistyped, expired or revoked by its owner.</p></div>
+          <p className="mt-2 text-muted">The link may be mistyped, expired or revoked by its owner. (Public share links are also switched off in some builds, including the current beta.)</p></div>
       )}
       {state.status === "ok" && state.data.locked && (
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); load(pw); }}>

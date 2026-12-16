@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { pkceChallenge, randomToken, sealState } from "@/lib/oauth/crypto";
 import { callbackUrl, integrationContext, STATE_COOKIE } from "@/lib/oauth/server";
 import { PROVIDERS } from "@/lib/providers/registry";
-import { rateLimit } from "@/lib/security";
+import { limit } from "@/lib/security";
 
 // GET navigation is safe here: it only redirects to GitHub's consent screen; nothing is granted until the user approves there.
 export async function GET() {
   const ctx = await integrationContext();
   if ("error" in ctx) return ctx.error;
-  if (!rateLimit(`gh-start:${ctx.user.id}`, 10, 3_600_000)) return Response.json({ error: "Too many attempts." }, { status: 429 });
+  if (!(await limit(`gh-start:${ctx.user.id}`, 10, 3_600_000))) return Response.json({ error: "Too many attempts." }, { status: 429 });
   const state = randomToken(), verifier = randomToken(48);
   const gh = PROVIDERS.find((p) => p.id === "github")!;
   const url = new URL(gh.authorization.authorizeUrl!);

@@ -50,3 +50,42 @@ describe("hostile inputs fail safely", () => {
     expect(out.kind).toBe("unrecognised");
   });
 });
+
+describe("zip bombs with forged headers", () => {
+  /** A genuinely compressed entry whose declared uncompressed size (local + central header) is overwritten with a small lie. */
+  async function forged(realBytes: number, lie = 1000): Promise<ArrayBuffer> {
+    const z = new JSZip(); z.file("bomb.json", "0".repeat(realBytes), { compression: "DEFLATE" });
+    const buf = new Uint8Array(await z.generateAsync({ type: "arraybuffer", compression: "DEFLATE" }));
+    const dv = new DataView(buf.buffer); let patched = 0;
+    for (let i = 0; i + 30 < buf.length; i++) {
+      if (dv.getUint32(i, true) === 0x04034b50) { dv.setUint32(i + 22, lie, true); patched++; } // local header: uncompressed size
+      if (dv.getUint32(i, true) === 0x02014b50) { dv.setUint32(i + 24, lie, true); patched++; } // central directory: uncompressed size
+    }
+    expect(patched).toBe(2);
+    return buf.buffer;
+  }
+  const tiny = { ...LIMITS, entryBytes: 2 * 1024 * 1024, totalBytes: 4 * 1024 * 1024 };
+
+  it("an honest oversized entry is rejected up front from its declared size", async () => {
+    const z = new JSZip(); z.file("big.json", "0".repeat(3 * 1024 * 1024), { compression: "DEFLATE" });
+    await expect(readZip(await z.generateAsync({ type: "arraybuffer", compression: "DEFLATE" }), "", tiny)).rejects.toThrow(/per-file limit/);
+  });
+  it("a forged header (declares 1 KB, really 30 MB) is stopped while inflating, at the real size", async () => {
+    const buf = await forged(30 * 1024 * 1024);
+    expect(buf.byteLength).toBeLessThan(200_000); // the archive itself is tiny: that is the point of a bomb
+    await expect(readZip(buf, "", tiny)).rejects.toThrow(/expands to more than the 2 MB per-file limit/);
+  });
+  it("a forged header under the cap still fails JSZip's own size check rather than returning wrong data", async () => {
+    await expect(readZip(await forged(100_000), "", tiny)).rejects.toThrow(ImportError);
+  });
+  it("many entries that are each under the cap are bounded by the shared total budget", async () => {
+    const z = new JSZip(); for (let i = 0; i < 6; i++) z.file(`p${i}.json`, "0".repeat(1024 * 1024), { compression: "DEFLATE" });
+    await expect(readZip(await z.generateAsync({ type: "arraybuffer", compression: "DEFLATE" }), "", tiny)).rejects.toThrow(/total size limit/);
+  });
+  it("well-formed archives still read normally", async () => {
+    const z = new JSZip(); z.file("a.json", '[{"x":1}]'); z.file("dir/b.csv", "a,b\n1,2");
+    const out = await readZip(await z.generateAsync({ type: "arraybuffer" }));
+    expect(out.map((f) => f.name).sort()).toEqual(["a.json", "dir/b.csv"]);
+    expect(out.find((f) => f.name === "a.json")!.text).toBe('[{"x":1}]');
+  });
+});
