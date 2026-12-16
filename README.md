@@ -4,6 +4,11 @@
 
 Turns the data you already own into a Wrapped-style, swipeable recap. **Local-first:** files are parsed in the browser, stored in IndexedDB and analysed by a deterministic TypeScript engine. Accounts, sync and sharing are optional extras that need a Supabase project; guest mode needs no backend, no environment variables and no secrets.
 
+> **Status: private beta (v0.9.0-beta.1), not a stable release.** Local-first guest mode works without any backend; cloud features are disabled in beta builds. No license has been applied yet, so all rights are reserved until one is chosen.
+
+![A Spotify recap at 16:9, all slides](docs/screenshots/recap-16x9.png)
+*Synthetic demo data only. The same slides export natively at 9:16, 1:1, 4:5 and 16:9.*
+
 ## Run
 ```bash
 npm install
@@ -43,6 +48,12 @@ Real-export validation for each importer · live Supabase/OAuth verification, th
 
 ## Docs
 `CHANGELOG.md` · `RELEASE_CHECKLIST.md` · `PROGRESS.md` (decisions, milestones) · `REPORT.md` (final report) · `docs/SECURITY.md` · `docs/PERFORMANCE.md` · `docs/SUPABASE.md` · `docs/OAUTH.md` · `docs/PLATFORMS.md` · `docs/EXPORT.md` · `docs/DEPLOY.md` · `/privacy` page.
+
+## Architecture
+Browser only: files → web worker parsers (`src/lib/parsers`) → normalized records → IndexedDB (`rewind`) → deterministic analytics (`src/lib/analytics`, `lore`, `identity`) → one shared renderer (`SlideBody`/`ExportFrame`) used by the viewer and by PNG/video/PDF exports. Optional Supabase/OAuth code under `src/lib/cloud`, `src/lib/oauth` and `supabase/` is gated off in beta builds. Stack: Next.js 16 (Cache Components), React 19, Tailwind 4, TypeScript, Motion + GSAP, Vitest, Playwright.
+
+## Contributing and security
+`CONTRIBUTING.md` · `SECURITY.md` · issue templates for bugs and importer compatibility (never attach real exports).
 
 ## Layout
 `src/lib` pure logic (parsers, analytics, lore, share, cloud, oauth, providers) · `src/components` UI · `src/app` routes · `supabase/` migrations + RLS tests · `e2e/` Playwright.

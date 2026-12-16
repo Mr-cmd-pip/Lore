@@ -1,0 +1,17 @@
+name: Importer compatibility
+description: An export from a platform imported wrongly, partially, or not at all
+labels: [importer]
+body:
+  - type: markdown
+    attributes: { value: "Importers other than ChatGPT are untested on real exports, so this is the most useful report you can send. **Never attach the export.** Describe its structure only." }
+  - type: dropdown
+    id: platform
+    attributes: { label: Platform, options: [Spotify, Discord, GitHub, Netflix, YouTube, Letterboxd, Strava, ChatGPT, Other] }
+    validations: { required: true }
+  - type: textarea
+    id: structure
+    attributes: { label: Export structure, description: "File names inside the archive and, for CSV, the header row only. No values." }
+    validations: { required: true }
+  - type: textarea
+    id: result
+    attributes: { label: What Lore showed, description: "Detected platform, record count, date range, warnings. Compare with a count you trust." }

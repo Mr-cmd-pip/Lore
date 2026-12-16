@@ -1,0 +1,16 @@
+name: Bug report
+description: Something is broken or a number looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes: { value: "**Do not paste your exports, messages, titles or tokens.** Use Lore's Help & feedback page to build a safe report and paste it below." }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: What did you expect instead? }
+    validations: { required: true }
+  - type: textarea
+    id: report
+    attributes: { label: Report from Help & feedback (read it first), render: text }
+  - type: input
+    id: browser
+    attributes: { label: Browser and OS }

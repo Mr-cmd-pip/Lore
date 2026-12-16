@@ -126,6 +126,7 @@ test("empty period shows a message, not a broken recap", async ({ page }) => {
 test("settings can permanently delete all data", async ({ page }) => {
   await importSpotify(page);
   await page.getByRole("button", { name: /Import 60 records/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Imported 60" })).toBeVisible(); // the write is committed before we navigate away
   await page.goto("/settings");
   await page.getByLabel("Type DELETE to confirm").fill("DELETE");
   await page.getByRole("button", { name: /Permanently delete/ }).click();
@@ -653,6 +654,7 @@ test("native export layouts: every slide in every ratio keeps its text inside th
 test("help page: features carry honest status, cloud is off, and the report preview contains no record data", async ({ page }) => {
   await importSpotify(page);
   await page.getByRole("button", { name: /Import 60 records/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Imported 60" })).toBeVisible(); // the write is committed before we navigate away
   await page.goto("/help");
   await expect(page.getByRole("heading", { name: "Help & feedback" })).toBeVisible();
   await expect(page.getByText("Accounts, sync and public share links", { exact: false }).first()).toBeVisible();

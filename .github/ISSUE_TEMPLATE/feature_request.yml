@@ -1,0 +1,8 @@
+name: Feature request
+description: Suggest an idea (the beta scope is frozen; requests are collected for later)
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes: { label: What would you like, and why? }
+    validations: { required: true }
