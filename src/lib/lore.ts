@@ -88,7 +88,7 @@ export function traits(s: SourceData): Trait[] {
 }
 
 // ───────── Loreprint ─────────
-export interface PrintShape { d: string; fill: string; opacity: number }
+export interface PrintShape { d: string; fill: string; opacity: number; /** stroke-only shapes (lines, outlines) */ stroke?: number }
 
 /** FNV-1a: stable 32-bit hash so the same data always draws the same print. */
 export function hash(s: string): number {
@@ -102,7 +102,7 @@ function rng(seed: number) {
 const f = (n: number) => Math.round(n * 10) / 10;
 
 /** One ring per source: a petal per month (length = that month's share of the source's busiest month), 24 hour dots, 7 weekday arcs. Nothing random except a seeded jitter. */
-export function loreprint(sources: SourceData[], colors: string[], size = 1000): PrintShape[] {
+export function loreprint(sources: SourceData[], colors: string[], size = 1000, monthsShown = 36): PrintShape[] {
   const live = sources.filter((s) => !s.stats.empty).slice(0, 4);
   const shapes: PrintShape[] = [];
   const c = size / 2, unit = size / 1000;
@@ -110,7 +110,7 @@ export function loreprint(sources: SourceData[], colors: string[], size = 1000):
     const st = s.stats, color = colors[i % colors.length];
     const r0 = (110 + i * 105) * unit;
     const rand = rng(hash(`${s.key}|${st.total}|${st.firstDay}|${st.events}`));
-    const months = st.monthly.slice(-36), maxM = Math.max(1, ...months.map((m) => m.value));
+    const months = st.monthly.slice(-monthsShown), maxM = Math.max(1, ...months.map((m) => m.value));
     months.forEach((m, k) => {
       const a = (k / months.length) * Math.PI * 2 - Math.PI / 2, w = (Math.PI * 2) / months.length / 2.2;
       const len = (8 + (m.value / maxM) * 88) * unit, jitter = (rand() - 0.5) * 0.04;

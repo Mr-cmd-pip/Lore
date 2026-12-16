@@ -264,9 +264,9 @@ test("Loreprint is deterministic and downloads a PNG", async ({ page }) => {
   await expect(art.locator("path").first()).toBeVisible();
   expect(await art.innerHTML()).toBe(first);
   const dl = page.waitForEvent("download");
-  await page.getByLabel("Download size").selectOption("1080");
+  await page.getByLabel("PNG size (short side)").selectOption("1080");
   await page.getByRole("button", { name: "Download PNG" }).click();
-  expect((await dl).suggestedFilename()).toBe("loreprint-2026-1080.png");
+  expect((await dl).suggestedFilename()).toBe("loreprint-orbit-1x1-2026-1080.png");
 });
 
 test("video export records a real file with progress and honest format", async ({ page }) => {
@@ -458,4 +458,35 @@ test("Life Lore custom range validates the dates", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Play Life Lore" })).toBeDisabled();
   await page.getByLabel("To", { exact: true }).fill("2026-12-31");
   await expect(page.getByRole("button", { name: "Play Life Lore" })).toBeEnabled();
+});
+
+test("Loreprint 2.0: six styles differ, ratio changes the PNG, SVG export carries no personal data", async ({ page }) => {
+  await page.goto("/loreprint");
+  const art = page.getByRole("img", { name: /Your Loreprint/ });
+  const seen = new Set<string>();
+  for (const name of ["Orbit", "Pulse", "Mosaic", "Constellation", "Bloom", "Chronicle"]) {
+    await page.getByRole("radio", { name: new RegExp(`^${name}`) }).check();
+    await expect(art).toHaveAttribute("aria-label", new RegExp(name));
+    await expect(art.locator("path").first()).toBeVisible();
+    seen.add(await art.innerHTML());
+    await expect(page.getByRole("heading", { name: "How your data shapes this" })).toBeVisible();
+  }
+  expect(seen.size).toBe(6);
+  // 4:5 at 1080 short side → 1080×1350
+  await page.getByLabel("Aspect ratio").selectOption("4:5");
+  await page.getByLabel("PNG size (short side)").selectOption("1080");
+  const png = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PNG" }).click();
+  const pngFile = await (await png).path();
+  const buf = (await import("node:fs")).readFileSync(pngFile);
+  expect([buf.readUInt32BE(16), buf.readUInt32BE(20)]).toEqual([1080, 1350]);
+  // SVG: title only, no names/metadata
+  await page.getByLabel("Title").fill("My 2026");
+  const svgDl = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download SVG" }).click();
+  const d = await svgDl;
+  expect(d.suggestedFilename()).toBe("loreprint-chronicle-4x5-2026.svg");
+  const svg = (await import("node:fs")).readFileSync((await d.path())!, "utf8");
+  expect(svg).toContain("<title>My 2026</title>");
+  expect(svg).not.toMatch(/Velvet Static|demo|Spotify|GitHub|<metadata|<desc|data-/i);
 });
