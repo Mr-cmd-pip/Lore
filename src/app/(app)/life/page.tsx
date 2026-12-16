@@ -2,10 +2,11 @@
 import { useMemo, useState } from "react";
 import { SourceChecks, useOptions } from "@/components/SourcePick";
 import { useRecap } from "@/components/wrapped/useRecap";
-import { fmtDay, fmtNumber, fmtShort } from "@/lib/format";
+import { fmtNumber, fmtShort } from "@/lib/format";
 import { CHAPTERS, defaultLife, type ChapterId } from "@/lib/life";
 import { lightCfg, timeline, traits } from "@/lib/lore";
 import { browserTz, PALETTES, type PaletteId, type PeriodSpec } from "@/lib/recap";
+import { TimelineView } from "@/components/TimelineView";
 import { Viewer } from "@/components/wrapped/Viewer";
 import { useStore } from "@/lib/store";
 
@@ -77,20 +78,7 @@ export default function LifePage() {
         ))}
       </div>
 
-      {events.length > 0 && (
-        <section className="mt-10" aria-labelledby="tl">
-          <h2 id="tl" className="text-2xl font-bold">Lore Timeline</h2>
-          <ol className="mt-4 grid gap-0 border-l border-line">
-            {events.map((e, i) => (
-              <li key={i} className="relative pb-4 pl-5">
-                <span className="absolute -left-[5px] top-1.5 size-2.5 rounded-full" style={{ background: e.accent }} />
-                <p className="text-sm text-muted">{fmtDay(e.day, { month: "short", day: "numeric", year: "numeric" })} · {e.source}</p>
-                <p>{e.text}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+      {events.length > 0 && <TimelineView events={events} />}
     </div>
   );
 }

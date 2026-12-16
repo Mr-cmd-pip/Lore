@@ -506,3 +506,40 @@ test("Lore Identity: cards with visible rules, per-card PNG at 2160×2700", asyn
   const buf = (await import("node:fs")).readFileSync((await d.path())!);
   expect([buf.readUInt32BE(16), buf.readUInt32BE(20)]).toEqual([2160, 2700]);
 });
+
+test("Lore vs. Lore: quarter vs custom range, rankings and coverage shown", async ({ page }) => {
+  await page.goto("/compare");
+  await page.getByLabel("Period A type").selectOption("quarter");
+  await page.getByLabel("Period A quarter").selectOption("1");
+  await page.getByLabel("Period B type").selectOption("custom");
+  await page.getByLabel("Period B from").fill("2026-04-01");
+  await page.getByLabel("Period B to").fill("2026-06-30");
+  await expect(page.getByText(/Your imported data covers 2026-01-01 to/)).toBeVisible();
+  await expect(page.getByRole("table")).toContainText("Per calendar day");
+  await expect(page.getByRole("heading", { name: /Ranking in/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /New milestones in/ })).toBeVisible();
+  await page.getByLabel("Period B to").fill("2026-03-01");
+  await expect(page.getByRole("alert").filter({ hasText: /on or before/ })).toBeVisible();
+});
+
+test("Lore vs. Lore: a period before the data says missing, not zero", async ({ page }) => {
+  await page.goto("/compare");
+  await page.getByLabel("Period B type").selectOption("year");
+  await page.getByLabel("Period B year").selectOption("2023");
+  await expect(page.getByRole("note").filter({ hasText: /missing, not zero/ })).toBeVisible();
+});
+
+test("Lore Timeline: filter by platform and kind, jump to a month", async ({ page }) => {
+  await page.goto("/life");
+  const tl = page.getByRole("region", { name: "Lore Timeline" });
+  await expect(tl).toBeVisible();
+  const count = () => tl.locator("li").count();
+  const all = await count();
+  await tl.getByRole("checkbox", { name: "Spotify (demo data)" }).uncheck();
+  expect(await count()).toBeLessThan(all);
+  await tl.getByRole("checkbox", { name: "Starts" }).uncheck();
+  await expect(tl.getByText(/First activity in this period/)).toHaveCount(0);
+  await tl.getByLabel("Jump to month").selectOption({ index: 2 });
+  await expect(tl.getByRole("heading", { level: 3 }).first()).toBeVisible();
+  await expect(tl.getByRole("button", { name: "Next month" })).toBeEnabled();
+});

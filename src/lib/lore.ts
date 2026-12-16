@@ -9,56 +9,80 @@ export function lightCfg(sources: string[], period: PeriodSpec, tz: string): Rec
 
 // ───────── Lore vs. Lore ─────────
 export interface CompareRow { label: string; a: string; b: string; delta?: string }
-export interface Comparison { rows: CompareRow[]; flags: string[]; comparable: boolean }
+export interface RankRow { name: string; rank: number; /** places gained since period A (positive = up); undefined = new to the top five */ move?: number }
+export interface Comparison { rows: CompareRow[]; flags: string[]; comparable: boolean; rankings: RankRow[]; dropped: string[]; newMilestones: string[] }
 
 const sameUnit = (a: Stats, b: Stats) => a.unit.kind === b.unit.kind && a.unit.noun === b.unit.noun;
 const change = (a: number, b: number) => (a === 0 ? undefined : `${b >= a ? "+" : "−"}${Math.abs(Math.round(((b - a) / a) * 100))}%`);
+const short = (d: string) => fmtDay(d, { month: "short", day: "numeric", year: "numeric" });
 
-/** Compares two periods of the same source. It refuses a delta whenever the numbers wouldn't be like for like, and says why. */
-export function compare(a: SourceData, b: SourceData, labelA: string, labelB: string, today: string, dataStart?: string): Comparison {
-  // dataStart = first day present anywhere in the imported data (not the first active day inside a period).
+/** Why a period has no data: before/after what was imported ("missing") or inside it ("no activity", a real zero). */
+function emptyReason(label: string, s: Stats, dataStart?: string, dataEnd?: string): string {
+  const p = s.period;
+  if (p && dataStart && p.to < dataStart) return `No data for ${label}: your imported data starts on ${short(dataStart)}, so this is missing, not zero.`;
+  if (p && dataEnd && p.from > dataEnd) return `No data for ${label}: your imported data ends on ${short(dataEnd)}, so this is missing, not zero.`;
+  return `No data in ${label}.`;
+}
+
+/**
+ * Compares two periods of the same source. It refuses a delta whenever the numbers wouldn't be like for like, and says why.
+ * dataStart/dataEnd = first/last day present anywhere in the imported data (not the first active day inside a period).
+ */
+export function compare(a: SourceData, b: SourceData, labelA: string, labelB: string, today: string, dataStart?: string, dataEnd?: string): Comparison {
   const flags: string[] = [];
   const A = a.stats, B = b.stats;
+  const none = { rankings: [], dropped: [], newMilestones: [] };
   if (A.empty || B.empty) {
-    if (A.empty) flags.push(`No data in ${labelA}.`);
-    if (B.empty) flags.push(`No data in ${labelB}.`);
-    return { rows: [], flags, comparable: false };
+    if (A.empty) flags.push(emptyReason(labelA, A, dataStart, dataEnd));
+    if (B.empty) flags.push(emptyReason(labelB, B, dataStart, dataEnd));
+    return { rows: [], flags, comparable: false, ...none };
   }
-  if (!sameUnit(A, B)) return { rows: [], flags: ["These two use different units, so they can't be compared."], comparable: false };
+  if (!sameUnit(A, B)) return { rows: [], flags: ["These two use different units, so they can't be compared."], comparable: false, ...none };
 
-  let like = true;
+  let covered = true;
   const check = (s: Stats, label: string) => {
-    if (s.period && s.period.to > today) { flags.push(`${label} isn't finished yet (it runs to ${fmtDay(s.period.to, { month: "short", day: "numeric", year: "numeric" })}).`); like = false; }
-    if (s.period && dataStart && dataStart > s.period.from) { flags.push(`Your imported data only starts on ${fmtDay(dataStart, { month: "short", day: "numeric", year: "numeric" })}, after ${label} began, so earlier days may be missing.`); like = false; }
+    if (s.period && s.period.to > today) { flags.push(`${label} isn't finished yet (it runs to ${short(s.period.to)}).`); covered = false; }
+    if (s.period && dataStart && dataStart > s.period.from) { flags.push(`Your imported data only starts on ${short(dataStart)}, after ${label} began, so earlier days may be missing.`); covered = false; }
+    if (s.period && dataEnd && dataEnd < s.period.to && s.period.to <= today) { flags.push(`Your imported data ends on ${short(dataEnd)}, before ${label} ended, so later days may be missing.`); covered = false; }
   };
   check(A, labelA); check(B, labelB);
-  if (A.periodDays !== B.periodDays) { flags.push(`The periods have different lengths (${A.periodDays} vs ${B.periodDays} days), so totals aren't directly comparable; per-day figures are.`); like = false; }
+  const sameLen = A.periodDays === B.periodDays;
+  if (!sameLen) flags.push(`The periods have different lengths (${A.periodDays} vs ${B.periodDays} days), so totals aren't directly comparable; per-day figures are.`);
+  const like = covered && sameLen;
 
-  const avgA = A.total / A.activeDays, avgB = B.total / B.activeDays;
+  const avgA = A.total / A.activeDays, avgB = B.total / B.activeDays, calA = A.total / A.periodDays, calB = B.total / B.periodDays;
   const rows: CompareRow[] = [
     { label: "Total", a: fmtShort(A.total, A.unit), b: fmtShort(B.total, B.unit), delta: like ? change(A.total, B.total) : undefined },
-    { label: "Active days", a: fmtNumber(A.activeDays), b: fmtNumber(B.activeDays), delta: like ? change(A.activeDays, B.activeDays) : undefined },
-    { label: "Longest streak", a: `${A.longestStreak.length} days`, b: `${B.longestStreak.length} days` },
+    { label: "Active days", a: `${fmtNumber(A.activeDays)} of ${fmtNumber(A.periodDays)}`, b: `${fmtNumber(B.activeDays)} of ${fmtNumber(B.periodDays)}`, delta: like ? change(A.activeDays, B.activeDays) : undefined },
+    { label: "Per calendar day", a: fmtShort(calA, A.unit), b: fmtShort(calB, B.unit), delta: covered ? change(calA, calB) : undefined },
     { label: "Per active day", a: fmtShort(avgA, A.unit), b: fmtShort(avgB, B.unit), delta: change(avgA, avgB) },
+    { label: "Longest streak", a: `${A.longestStreak.length} days`, b: `${B.longestStreak.length} days` },
     { label: "Top entry", a: A.topEntities[0]?.name ?? "—", b: B.topEntities[0]?.name ?? "—" },
     { label: "Lore Identity", a: A.archetype.name, b: B.archetype.name },
   ];
-  return { rows, flags, comparable: like };
+  const rankA = new Map(A.topEntities.map((e, i) => [e.name, i + 1]));
+  const rankings: RankRow[] = B.topEntities.map((e, i) => ({ name: e.name, rank: i + 1, move: rankA.has(e.name) ? rankA.get(e.name)! - (i + 1) : undefined }));
+  const inB = new Set(B.topEntities.map((e) => e.name));
+  const had = new Set(A.milestones.map((m) => m.label));
+  return { rows, flags, comparable: like, rankings, dropped: A.topEntities.map((e) => e.name).filter((n) => !inB.has(n)), newMilestones: B.milestones.filter((m) => !/^First activity/.test(m.label) && !had.has(m.label)).map((m) => m.label) };
 }
 
 // ───────── Lore Timeline ─────────
-export interface TimelineEvent { day: string; source: string; accent: string; text: string }
+export type TimelineKind = "first" | "peak" | "streak" | "milestone";
+export interface TimelineEvent { day: string; source: string; accent: string; text: string; kind: TimelineKind }
 
 export function timeline(sources: SourceData[]): TimelineEvent[] {
   const out: TimelineEvent[] = [];
   for (const s of sources) {
     const st = s.stats;
     if (st.empty) continue;
-    const add = (day: string | undefined, text: string) => day && out.push({ day, source: s.label, accent: s.accent, text });
-    add(st.firstDay, "First activity in this period");
-    add(st.peakDay?.day, `Biggest day: ${fmtShort(st.peakDay!.value, s.unit)}`);
-    if (st.longestStreak.length >= 3) add(st.longestStreak.start, `Started your longest streak (${st.longestStreak.length} days)`);
-    for (const m of st.milestones) add(m.day, m.label);
+    const add = (day: string | undefined, text: string, kind: TimelineKind) => day && out.push({ day, source: s.label, accent: s.accent, text, kind });
+    add(st.firstDay, "First activity in this period", "first");
+    add(st.peakDay?.day, `Biggest day: ${fmtShort(st.peakDay!.value, s.unit)}`, "peak");
+    if (st.peakWeek) add(st.peakWeek.start, `Start of your busiest week: ${fmtShort(st.peakWeek.value, s.unit)}`, "peak");
+    if (st.peakMonth) add(`${st.peakMonth.month}-01`, `Your busiest month began: ${fmtShort(st.peakMonth.value, s.unit)}`, "peak");
+    if (st.longestStreak.length >= 3) add(st.longestStreak.start, `Started your longest streak (${st.longestStreak.length} days)`, "streak");
+    for (const m of st.milestones) if (!/^First activity/.test(m.label)) add(m.day, m.label, "milestone");
   }
   return out.sort((x, y) => x.day.localeCompare(y.day) || x.source.localeCompare(y.source));
 }

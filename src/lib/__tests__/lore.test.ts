@@ -83,3 +83,55 @@ describe("loreprint", () => {
     expect(hash("a")).not.toBe(hash("b"));
   });
 });
+
+describe("compare 2.0: coverage, normalisation, rankings", () => {
+  const m = (month: number, recs = spot) => src("spotify", recs, { mode: "month", year: 2026, month });
+  it("keeps missing data apart from real zero", () => {
+    const before = src("spotify", spot, { mode: "year", year: 2019 });
+    const c = compare(m(3), before, "Mar", "2019", "2026-12-15", "2026-01-01", "2026-12-15");
+    expect(c.flags.join()).toMatch(/missing, not zero/);
+    // an empty period INSIDE the imported range is a real "no data in", not "missing"
+    const gap = [...spot.filter((r) => new Date(r.ts).getUTCMonth() !== 6)];
+    const jul = compare(m(3, gap), m(7, gap), "Mar", "Jul", "2026-12-15", "2026-01-01", "2026-12-15");
+    expect(jul.flags.join()).toMatch(/No data in Jul/);
+    expect(jul.flags.join()).not.toMatch(/missing, not zero/);
+    const after = compare(m(3), src("spotify", spot, { mode: "year", year: 2030 }), "Mar", "2030", "2026-12-15", "2026-01-01", "2026-12-15");
+    expect(after.flags.join()).toMatch(/data ends on/);
+  });
+  it("flags data that ends before a finished period does", () => {
+    const c = compare(m(3), m(5), "Mar", "May", "2026-12-15", "2026-01-01", "2026-05-10");
+    expect(c.flags.join()).toMatch(/ends on .* before May ended/);
+    expect(c.comparable).toBe(false);
+  });
+  it("adds a per-calendar-day row that stays available when lengths differ", () => {
+    const c = compare(m(2), m(3), "Feb", "Mar", "2026-12-15", "2026-01-01", "2026-12-15");
+    const row = c.rows.find((r) => r.label === "Per calendar day")!;
+    expect(row).toBeDefined();
+    expect(row.delta).toMatch(/%/); // fair: both finished and fully covered
+    expect(c.rows.find((r) => r.label === "Total")!.delta).toBeUndefined(); // lengths differ
+  });
+  it("reports ranking movement, newcomers, dropouts and new milestones", () => {
+    const mk = (month: number, names: string[]) => src("spotify", names.flatMap((n, i) => Array.from({ length: 10 - i * 2 }, (_, k) => ({ platform: "spotify" as const, ts: Date.UTC(2026, month - 1, 1 + k), kind: "play", entity: n, item: "t", value: 60000 }))), { mode: "month", year: 2026, month });
+    const A = mk(1, ["x", "y", "z"]), B = mk(2, ["y", "x", "w"]);
+    const c = compare(A, B, "Jan", "Feb", "2026-12-15", "2026-01-01", "2026-12-15");
+    expect(c.rankings.map((r) => [r.name, r.rank, r.move])).toEqual([["y", 1, 1], ["x", 2, -1], ["w", 3, undefined]]);
+    expect(c.dropped).toEqual(["z"]);
+    expect(Array.isArray(c.newMilestones)).toBe(true);
+  });
+  it("supports quarters and custom ranges as periods", () => {
+    const q1 = src("spotify", spot, { mode: "quarter", year: 2026, q: 1 }), q2 = src("spotify", spot, { mode: "quarter", year: 2026, q: 2 });
+    expect(q1.stats.periodDays).toBe(90); expect(q2.stats.periodDays).toBe(91);
+    const cust = src("spotify", spot, { mode: "custom", from: "2026-03-01", to: "2026-03-31" });
+    expect(compare(m(3), cust, "Mar", "custom", "2026-12-15", "2026-01-01", "2026-12-15").comparable).toBe(true);
+  });
+});
+
+describe("timeline 2.0", () => {
+  it("tags every event with a kind, includes peaks, and has no duplicate 'first activity'", () => {
+    const ev = timeline([src("spotify", spot, { mode: "year", year: 2026 })]);
+    expect(ev.every((e) => ["first", "peak", "streak", "milestone"].includes(e.kind))).toBe(true);
+    expect(ev.filter((e) => e.kind === "peak").length).toBeGreaterThanOrEqual(2);
+    expect(ev.filter((e) => /^First activity/.test(e.text))).toHaveLength(1);
+    expect(ev.map((e) => e.day)).toEqual([...ev.map((e) => e.day)].sort());
+  });
+});
