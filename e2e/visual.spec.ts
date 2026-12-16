@@ -23,6 +23,15 @@ test("@visual multi-platform summary fits four sources", async ({ page }) => {
   await expect(page).toHaveScreenshot("multi-summary.png", { maxDiffPixelRatio: 0.015 });
 });
 
+for (const [name, i] of [["year", 1], ["active", 5], ["identity", 7]] as const) {
+  test(`@visual life lore ${name}`, async ({ page }) => {
+    await page.goto(`/wrapped/demo?sources=demo:spotify,demo:netflix,demo:github,demo:chatgpt,demo:strava,demo:discord&life=1&still=1&slide=${i}`);
+    await page.getByRole("progressbar").first().waitFor();
+    await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot(`life-${name}.png`, { maxDiffPixelRatio: 0.015 });
+  });
+}
+
 test("@visual paper palette summary", async ({ page }) => {
   await page.goto("/wrapped/demo?sources=demo:letterboxd&palette=paper&still=1&all=1&slide=11");
   await page.getByRole("progressbar").first().waitFor();

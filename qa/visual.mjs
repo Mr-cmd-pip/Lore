@@ -3,7 +3,7 @@
 import { chromium } from "@playwright/test";
 import fs from "node:fs";
 const OUT = process.argv[2] ?? "qa-screens/v";
-const TARGETS = { spotify: "demo:spotify", discord: "demo:discord", github: "demo:github", chatgpt: "demo:chatgpt", youtube: "demo:youtube", netflix: "demo:netflix", letterboxd: "demo:letterboxd", strava: "demo:strava", multi: "demo:spotify,demo:netflix,demo:github,demo:chatgpt" };
+const TARGETS = { spotify: "demo:spotify", discord: "demo:discord", github: "demo:github", chatgpt: "demo:chatgpt", youtube: "demo:youtube", netflix: "demo:netflix", letterboxd: "demo:letterboxd", strava: "demo:strava", multi: "demo:spotify,demo:netflix,demo:github,demo:chatgpt", life: "demo:spotify,demo:netflix,demo:github,demo:chatgpt,demo:strava,demo:discord&life=1" };
 const VPS = { "320": [320, 640], "375": [375, 667], "390": [390, 844], "768": [768, 1024], "1024": [1024, 768], "1440": [1440, 900] };
 const only = process.env.ONLY?.split(",");
 const b = await chromium.launch();

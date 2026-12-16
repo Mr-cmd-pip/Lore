@@ -428,3 +428,34 @@ test("PDF export opens the browser print flow with one page per slide", async ({
   await expect(page.locator(".print-sheet > div")).toHaveCount(1);
   expect(await page.locator(".print-sheet style").textContent()).toMatch(/@page \{ size: 152mm 270mm/);
 });
+
+test("Life Lore 2.0: customise chapters, play the story, hide names, export is offered", async ({ page }) => {
+  await page.goto("/life");
+  await expect(page.getByRole("heading", { name: "Life Lore", exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: /Your memorable milestones/ }).uncheck();
+  await page.getByRole("checkbox", { name: /Hide names/ }).check();
+  await page.getByRole("button", { name: "Play Life Lore" }).click();
+  const bar = page.getByRole("progressbar").first();
+  await page.keyboard.press("Space");
+  // default demo sources are Spotify, GitHub and Netflix, so "explored" has no data and milestones are off:
+  // intro, year, entertained, created, active, identity, summary
+  await expect(bar).toHaveAttribute("aria-valuemax", "7");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("Your digital year").first()).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("What kept you entertained").first()).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Velvet Static"); // hidden names
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("button", { name: "Export…" })).toBeVisible();
+});
+
+test("Life Lore custom range validates the dates", async ({ page }) => {
+  await page.goto("/life");
+  await page.getByLabel("Period").selectOption("custom");
+  await page.getByLabel("From", { exact: true }).fill("2026-06-01");
+  await page.getByLabel("To", { exact: true }).fill("2026-01-01");
+  await expect(page.getByRole("alert").filter({ hasText: /on or before/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play Life Lore" })).toBeDisabled();
+  await page.getByLabel("To", { exact: true }).fill("2026-12-31");
+  await expect(page.getByRole("button", { name: "Play Life Lore" })).toBeEnabled();
+});

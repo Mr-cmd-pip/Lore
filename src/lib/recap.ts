@@ -3,6 +3,7 @@ import type { Aggregates } from "./types";
 import { analyze, type Period, type Stats } from "./analytics";
 import { fmtDay } from "./format";
 import { hasHighlights } from "./highlights";
+import { lifeSlides, type ChapterId, type LifeOptions } from "./life";
 import { PLATFORMS } from "./platforms";
 import type { PlatformId, Rec, UnitSpec } from "./types";
 
@@ -57,6 +58,8 @@ export interface RecapConfig {
   pattern: PatternId;
   order: SlideKind[];
   hidden: SlideKind[];
+  /** Present only for a Life Lore recap: replaces the per-platform slides with cross-platform chapters. */
+  life?: LifeOptions;
   tz: string;
   /** Present on recaps pulled from the cloud: derived stats so they can be viewed without the raw data. */
   snapshot?: SourceData[];
@@ -110,9 +113,10 @@ export function buildSource(key: string, records: Rec[], cfg: RecapConfig, meta?
   return { key, platform, label: meta?.label ?? pm.label, accent: pm.accent, unit, demo, stats };
 }
 
-export interface Slide { id: string; kind: "intro" | "overview" | "summary" | SlideKind; source?: string }
+export interface Slide { id: string; kind: "intro" | "overview" | "summary" | "chapter" | SlideKind; source?: string; chapter?: ChapterId }
 
 export function buildSlides(cfg: RecapConfig, sources: SourceData[]): Slide[] {
+  if (cfg.life) return lifeSlides(cfg, sources);
   const kinds = [...cfg.order, ...DEFAULT_ORDER.filter((k) => !cfg.order.includes(k))].filter((k) => !cfg.hidden.includes(k));
   const live = sources.filter((s) => !s.stats.empty);
   const out: Slide[] = [{ id: "intro", kind: "intro" }];

@@ -2,6 +2,7 @@
 import { motionValue, type MotionValue } from "motion/react";
 import type { ComponentType } from "react";
 import type { RecapConfig, Slide, SlideKind, SourceData } from "@/lib/recap";
+import { ChapterSlide } from "./chapters";
 import { LevelCtx, MorphBackdrop } from "./motion";
 import { ArchetypeSlide, CalendarSlide, DiscoverSlide, DistanceSlide, ElevationSlide, EvolutionSlide, HighlightsSlide, IntroSlide, MilestonesSlide, OverviewSlide, PeakSlide, type SlideProps, Stage, StreakSlide, SummaryCard, TopSlide, TotalSlide, TypesSlide } from "./slides";
 
@@ -24,6 +25,7 @@ export function SlideBody({ slide, live, cfg, period, kinds, progress, ratio = 9
   if (slide.kind === "intro") return <IntroSlide {...common} />;
   if (slide.kind === "overview") return <OverviewSlide {...common} />;
   if (slide.kind === "summary") return <SummaryCard sources={live} cfg={cfg} period={period} kinds={kinds} ratio={ratio} inset={inset} animated={animated} />;
+  if (slide.kind === "chapter") return <ChapterSlide {...common} chapter={slide.chapter!} />;
   const B = BODY[slide.kind] as ComponentType<SlideProps>;
   return <B {...common} s={live.find((s) => s.key === slide.source) ?? live[0]} />;
 }

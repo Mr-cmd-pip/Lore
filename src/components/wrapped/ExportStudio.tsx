@@ -3,6 +3,7 @@ import { toCanvas } from "html-to-image";
 import JSZip from "jszip";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { backdropBlobs, drawBackdrop, easeInOut, lerpBlobs } from "@/lib/backdrop";
+import { CHAPTERS } from "@/lib/life";
 import { KINDS, PALETTES, sourceLabel, type PaletteId, type RecapConfig, type Slide, type SlideKind, type SourceData } from "@/lib/recap";
 import { estimateVideoBytes, fileSafe, fmtBytes, IMAGE_SCALES, outSize, pageMm, RATIOS, VIDEO_QUALITY, type ImageScale, type RatioId, type VideoQuality } from "./export";
 import { ExportFrame } from "./SlideView";
@@ -14,7 +15,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function Sel({ label, value, onChange, busy, children }: { label: string; value: string; onChange: (v: string) => void; busy: boolean; children: React.ReactNode }) {
   return <label className="grid gap-1"><span>{label}</span><select className="rounded-lg bg-[#26262b] p-2" value={value} disabled={busy} onChange={(e) => onChange(e.target.value)}>{children}</select></label>;
 }
-const slideLabel = (s: Slide, multi: boolean) => (s.kind === "intro" ? "Intro" : s.kind === "overview" ? "Overview" : s.kind === "summary" ? "Summary" : KINDS.find((k) => k.id === s.kind)?.label ?? s.kind) + (multi && s.source ? ` · ${sourceLabel(s.source)}` : "");
+const slideLabel = (s: Slide, multi: boolean) => (s.kind === "chapter" ? CHAPTERS.find((c) => c.id === s.chapter)?.title ?? "Chapter" : s.kind === "intro" ? "Intro" : s.kind === "overview" ? "Overview" : s.kind === "summary" ? "Summary" : KINDS.find((k) => k.id === s.kind)?.label ?? s.kind) + (multi && s.source ? ` · ${sourceLabel(s.source)}` : "");
 
 /**
  * Export dialog: live preview of exactly what will be rendered, shape/resolution/theme/background/slide choices, progress and cancel.
