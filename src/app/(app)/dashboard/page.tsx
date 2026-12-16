@@ -1,7 +1,6 @@
 "use client";
 import Link from "next/link";
 import { DatasetList, HistoryList } from "@/components/Lists";
-import { Spark } from "@/components/Spark";
 import { Icon } from "@/components/ui";
 import { fmtNumber } from "@/lib/format";
 import { PLATFORMS, SUPPORTED } from "@/lib/platforms";
@@ -22,19 +21,19 @@ export default function Dashboard() {
   return (
     <div className="mx-auto max-w-5xl">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="text-4xl font-bold tracking-tight">Your Lore</h1><p className="mt-1 text-muted">Every moment adds to your story.</p></div>
-        <Link href="/studio" className="btn btn-primary"><Icon name="spark" className="size-4" />Create Wrapped</Link>
+        <div><h1 className="text-4xl font-semibold tracking-tight">Your Lore</h1><p className="mt-1 text-muted">Every moment adds to your story.</p></div>
+        <Link href="/studio" className="btn btn-primary"><Icon name="wand" className="size-4" />Create Wrapped</Link>
       </div>
 
       <dl className="mt-8 grid grid-cols-2 gap-6 border-y border-line py-6 sm:grid-cols-4">
         {[["Platforms with data", connected.length], ["Datasets", datasets.length], ["Records", records], ["Saved recaps", recaps.length]].map(([k, v]) => (
-          <div key={k as string}><dt className="label">{k}</dt><dd className="mt-1 text-4xl font-bold tracking-tight">{fmtNumber(v as number)}</dd></div>
+          <div key={k as string}><dt className="label">{k}</dt><dd className="mt-1 text-4xl font-semibold tabular-nums tracking-tight">{fmtNumber(v as number)}</dd></div>
         ))}
       </dl>
 
       <section className="mt-10" aria-labelledby="src">
         <h2 id="src" className="mb-1 text-lg font-bold">Data sources</h2>
-        <p className="mb-4 text-sm text-muted">Status of each supported platform. Data arrives by file import (or GitHub&apos;s public API); there are no account connections to revoke.</p>
+        <p className="mb-4 text-sm text-muted">Data arrives by file import or GitHub&apos;s public API. No accounts are connected.</p>
         <ul className="grid gap-4 md:grid-cols-3">
           {SUPPORTED.map((p) => {
             const ds = by(p);
@@ -44,7 +43,6 @@ export default function Dashboard() {
                 <div className="flex items-center gap-2 font-semibold"><span className="size-2.5 rounded-full" style={{ background: PLATFORMS[p].accent }} />{PLATFORMS[p].label}
                   <span className={`ml-auto rounded-full px-2 py-0.5 text-xs ${n ? "bg-accent text-on-accent" : "bg-raise text-muted"}`}>{n ? "Data imported" : "No data"}</span></div>
                 <div className="text-sm text-muted">{n ? `${fmtNumber(n)} ${PLATFORMS[p].unit.kind === "duration" ? "plays" : PLATFORMS[p].unit.noun}` : PLATFORMS[p].source}</div>
-                {n > 0 && <Spark platform={p} />}
                 <Link href="/import" className="btn mt-auto">{n ? "Add more" : "Import"}</Link>
               </li>
             );
