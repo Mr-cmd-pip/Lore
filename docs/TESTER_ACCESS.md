@@ -43,3 +43,6 @@ The same endpoint can grant access to one email address (`{"scope":{"email":"tes
 
 ### Rules
 Never add testers to the Vercel team (that is administrative access), never turn protection off, never use "Protection Bypass for Automation" secrets for people (those are for CI), and tell testers the data they import stays in their browser.
+
+### Revocation test record (2026-12-16)
+Revoking with `"regenerate":false` returned `{"protectionBypass":{}}`. The old link then redirected to the Vercel sign-in page instead of opening the site (3 checks over ~40 s), and the project and alias list 0 bypass entries. So revocation is confirmed by behaviour as well as by the API.
