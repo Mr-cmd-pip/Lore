@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { channel, cloudStatus } from "@/lib/cloud/config";
 import { FEATURES, GUIDES, STATUS, type Status } from "@/lib/help";
 import { PLATFORMS } from "@/lib/platforms";
@@ -10,22 +10,28 @@ const TONE: Record<Status, string> = { available: "border-accent text-fg", exper
 const Badge = ({ s }: { s: Status }) => <span title={STATUS[s].blurb} className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${TONE[s]}`}>{STATUS[s].label}</span>;
 const KINDS = ["Import failed", "A number looks wrong", "Visual problem", "Browser or device problem", "Export failed", "Suggestion"] as const;
 
+const noopSubscribe = () => () => {};
+const browserFacts = () => JSON.stringify({ ua: navigator.userAgent, screen: `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio}x`, workers: String(typeof Worker !== "undefined"), rec: String(typeof MediaRecorder !== "undefined") });
+
 /** Counts, versions and browser facts only. Never file names, titles, text, entity names or timestamps of individual records. */
 function useDiagnostic(kind: string, note: boolean) {
   const { datasets } = useStore();
-  return useMemo(() => {
+  // Browser facts differ between server and client, so they are read after mount to keep hydration identical.
+  const envJson = useSyncExternalStore(noopSubscribe, browserFacts, () => "");
+  const env = envJson ? (JSON.parse(envJson) as { ua: string; screen: string; workers: string; rec: string }) : { ua: "?", screen: "?", workers: "?", rec: "?" };
+  {
     const byPlatform = Object.entries(datasets.reduce<Record<string, { n: number; rec: number }>>((m, d) => { const x = (m[d.platform] ??= { n: 0, rec: 0 }); x.n++; x.rec += d.count; return m; }, {}));
     const lines = [
       `Lore ${process.env.NEXT_PUBLIC_APP_VERSION ?? "dev"} (${channel()})`,
       `Kind: ${kind}`,
-      `Browser: ${typeof navigator === "undefined" ? "?" : navigator.userAgent}`,
-      `Screen: ${typeof window === "undefined" ? "?" : `${window.innerWidth}x${window.innerHeight} @${window.devicePixelRatio}x`}`,
-      `Worker support: ${typeof Worker !== "undefined"}; MediaRecorder: ${typeof MediaRecorder !== "undefined"}`,
+      `Browser: ${env.ua}`,
+      `Screen: ${env.screen}`,
+      `Worker support: ${env.workers}; MediaRecorder: ${env.rec}`,
       `Datasets: ${datasets.length === 0 ? "none" : byPlatform.map(([p, v]) => `${p} ×${v.n} (${v.rec.toLocaleString("en-US")} records)`).join(", ")}`,
       note ? "Your note is added below." : "",
     ];
     return lines.filter(Boolean).join("\n");
-  }, [datasets, kind, note]);
+  }
 }
 
 export default function HelpPage() {

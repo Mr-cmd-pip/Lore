@@ -13,6 +13,8 @@ export default function Privacy() {
       <h2 className="mt-8 text-xl font-bold">Guest mode (default)</h2>
       <p className="mt-2">Files you import are parsed in your browser and stored in this browser&apos;s IndexedDB. They are not uploaded. Lore has no analytics or tracking scripts and no error-reporting service that receives your data. The only network requests are ones you ask for: fetching public GitHub events for a username you type, and, if enabled, accounts.</p>
 
+      <p className="mt-2">What is kept locally: normalized records (time, platform, a name such as an artist, show, repository or <b>ChatGPT conversation title</b>, and a count or duration). Message text is never read or stored. Titles and names stay on your device unless you export or share a recap that shows them; recaps have a hide-names option.</p>
+
       <h2 className="mt-8 text-xl font-bold">In this beta</h2>
       <p className="mt-2">Accounts, sync, sign-in with Google or GitHub, and public share links are switched off in beta builds until they have been verified against a live backend, so the sections below about accounts and share links describe what is built, not what this beta runs. Everything else happens on your device. The <Link href="/help" className="underline">Help page</Link> lists what is and isn&apos;t verified.</p>
 

@@ -668,3 +668,13 @@ test("help page: features carry honest status, cloud is off, and the report prev
   expect(text).toContain("looks off");
   expect(text).not.toMatch(/\.json|\.csv|\.zip/i); // no file names
 });
+
+test("no page logs console errors or hydration mismatches", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 120)); });
+  page.on("pageerror", (e) => errors.push(String(e).slice(0, 120)));
+  for (const p of ["/", "/dashboard", "/import", "/studio", "/life", "/compare", "/loreprint", "/identity", "/help", "/settings", "/privacy", "/terms", "/login", "/wrapped/demo"]) {
+    await page.goto(p); await page.waitForTimeout(800);
+  }
+  expect(errors).toEqual([]);
+});
