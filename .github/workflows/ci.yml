@@ -3,6 +3,14 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      update_baselines:
+        description: "Regenerate Linux visual baselines and upload them as an artifact"
+        type: boolean
+        default: false
+env:
+  PW_IMAGE: mcr.microsoft.com/playwright:v1.66.0-noble # keep in step with @playwright/test in package.json
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -15,7 +23,22 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
+      - run: npm audit --audit-level=high
   e2e:
+    runs-on: ubuntu-latest
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix: { project: [desktop, mobile, firefox, webkit] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright test --project=${{ matrix.project }}
+  video:
+    # real-time recording: runs alone, one worker (see docs/EXPORT.md)
     runs-on: ubuntu-latest
     needs: check
     steps:
@@ -23,5 +46,25 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:e2e:video
+  visual:
+    runs-on: ubuntu-latest
+    needs: check
+    container: { image: "${{ env.PW_IMAGE }}", options: --ipc=host }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Regenerate baselines (manual run only)
+        if: ${{ github.event.inputs.update_baselines == 'true' }}
+        run: npx playwright test --project=visual --update-snapshots
+      - name: Compare against committed Linux baselines
+        if: ${{ github.event.inputs.update_baselines != 'true' }}
+        run: |
+          if ls e2e/visual.spec.ts-snapshots/*-linux.png >/dev/null 2>&1; then npx playwright test --project=visual
+          else echo "::warning::No Linux visual baselines are committed yet. Run this workflow manually with update_baselines=true, review the artifact, and commit it."; fi
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event.inputs.update_baselines == 'true' }}
+        with: { name: linux-visual-baselines, path: e2e/visual.spec.ts-snapshots/*-linux.png }
