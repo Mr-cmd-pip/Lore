@@ -26,14 +26,15 @@ Facts that shape the procedure: a shareable link is a secret URL that lets *whoe
 ### Generate a 7-day link
 1. Ask Claude Code: "create a shareable link for https://lore-teal.vercel.app valid for 7 days" (uses `get_access_to_vercel_url`; confirm it set the 7-day TTL), **or** run this yourself (team `team_VQ8skSdiCr0UJrUaGJs6M2Zl`):
    ```bash
-   echo '{"ttl":604800}' | vercel api /aliases/lore-teal.vercel.app/protection-bypass -X PATCH --input - --scope ghost-of-deadlines-past
+   AID=$(vercel api /v4/aliases/lore-teal.vercel.app --scope ghost-of-deadlines-past | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).uid))')
+   echo '{"ttl":604800}' | vercel api "/aliases/$AID/protection-bypass" -X PATCH --input - --scope ghost-of-deadlines-past
    ```
-   (if the alias must be given by id, get it from `vercel alias ls`).
+   The path needs the alias **id** (the hostname gives "fetch failed"). The response is `{"protectionBypass":{"<secret>":{"scope":"shareable-link","expires":<unix seconds>}}}`; the link is `https://lore-teal.vercel.app/?_vercel_share=<secret>` (tested 2026-12-16: it opens the site, and the site still answers 302 without it).
 2. The response contains the link/secret. Send it to **one** tester privately (direct message). Never paste it into an issue, README, chat channel or the repo; anyone with it has access until it expires or is revoked.
 
 ### Revoke (and, if wanted, issue a new link for the next tester)
 ```bash
-echo '{"revoke":{"secret":"<THE SECRET FROM THE LINK>","regenerate":false}}' | vercel api /aliases/lore-teal.vercel.app/protection-bypass -X PATCH --input - --scope ghost-of-deadlines-past
+echo '{"revoke":{"secret":"<THE SECRET FROM THE LINK>","regenerate":false}}' | vercel api "/aliases/$AID/protection-bypass" -X PATCH --input - --scope ghost-of-deadlines-past
 ```
 Use `"regenerate":true` to get a fresh link straight away. Then run the check in `docs/DEPLOY.md` (unauthenticated request must answer 302) and confirm the old link no longer opens the site (the beta.2 revocation was only API-confirmed; test it).
 
