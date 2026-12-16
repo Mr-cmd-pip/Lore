@@ -366,7 +366,10 @@ test("privacy page, sitemap, robots and OG image exist", async ({ page, request 
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { name: "Privacy", exact: true })).toBeVisible();
   await expect(page.locator("#delete")).toBeVisible();
-  expect(await (await request.get("/sitemap.xml")).text()).toContain("/privacy");
+  await page.goto("/terms");
+  await expect(page.getByRole("heading", { name: "Terms", exact: true })).toBeVisible();
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  expect(sitemap).toContain("/privacy"); expect(sitemap).toContain("/terms");
   expect(await (await request.get("/robots.txt")).text()).toMatch(/Disallow: \/r\//);
   const og = await request.get("/opengraph-image");
   expect(og.headers()["content-type"]).toBe("image/png");

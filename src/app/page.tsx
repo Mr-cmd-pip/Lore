@@ -108,7 +108,7 @@ export default function Landing() {
           <Link href="/import" className="btn btn-primary mt-10 h-12 px-8 text-base">Import your data</Link>
         </section>
         <footer className="border-t border-line px-5 py-6 text-center text-sm text-muted md:px-10">
-          <Link href="/privacy" className="underline">Privacy</Link> · Raw data never leaves your device unless you choose to share derived stats.
+          <Link href="/privacy" className="underline">Privacy</Link> · <Link href="/terms" className="underline">Terms</Link> · Raw data never leaves your device unless you choose to share derived stats.
         </footer>
       </div>
     </LevelCtx.Provider>
