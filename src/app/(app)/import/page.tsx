@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { dedupe, ImportError } from "@/lib/files";
 import type { Quality } from "@/lib/diagnostics";
-import { importInWorker } from "@/lib/work";
+import { cancelImports, CANCELLED, importInWorker } from "@/lib/work";
+import { diagnose } from "@/lib/importDiag";
 import type { JobOutput } from "@/lib/importJob";
 import { fmtDay, fmtNumber, fmtShort } from "@/lib/format";
 import { csvColumns, detectDateFormat, parseCustom, parseDate, suggestMapping, type DateFormat } from "@/lib/parsers/custom";
@@ -15,6 +16,7 @@ import type { Dataset, FileEntry, ParseResult, PlatformId, Rec, UnitSpec } from 
 import { Icon } from "@/components/ui";
 import { DatasetList, HistoryList } from "@/components/Lists";
 
+const STEPS = ["Choose source", "Add files", "Detect", "Review", "Confirm", "Import", "Done"] as const;
 interface Pending { platform: PlatformId; label: string; unit: UnitSpec; files: string[]; fresh: Rec[]; duplicates: number; result: ParseResult; source: Dataset["source"]; detected: boolean; quality?: Quality }
 
 export default function ImportPage() {
@@ -29,11 +31,16 @@ export default function ImportPage() {
   const [countWords, setCountWords] = useState(false);
   const [fp, setFp] = useState("");
   const [drag, setDrag] = useState(false);
+  const [expect, setExpect] = useState<PlatformId | "">("");
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState<{ label: string; added: number; duplicates: number } | null>(null);
+  const [retry, setRetry] = useState<(() => void) | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   const stage = async (platform: PlatformId, result: ParseResult, files: string[], source: Dataset["source"], detected: boolean, q: Quality | undefined, unit = PLATFORMS[platform].unit, label = PLATFORMS[platform].label) => {
     const { fresh, duplicates } = dedupe(result.records, await recordsFor(platform));
-    setPending({ platform, label, unit, files, fresh, duplicates, result, source, detected, quality: q });
+    const note = detected && expect && expect !== platform ? [`You chose ${PLATFORMS[expect].label}, but this looks like ${PLATFORMS[platform].label} data. Check you picked the right file before importing.`] : [];
+    setPending({ platform, label, unit, files, fresh, duplicates, result: { ...result, warnings: [...note, ...result.warnings] }, source, detected, quality: q });
   };
 
   const openTable = async (tables: FileEntry[], file: FileEntry) => {
@@ -57,19 +64,23 @@ export default function ImportPage() {
     throw new ImportError("We couldn't recognise this data. Supported: Spotify streaming history, Discord data packages, GitHub public events, or any CSV you map manually.");
   };
 
-  const run = async (fn: () => Promise<void>) => {
-    setError(""); setFp(""); setPending(null); setMapping(null);
-    try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : "Something went wrong reading that file."); } finally { setBusy(null); }
+  const run = async (fn: () => Promise<void>, again?: () => void) => {
+    setError(""); setFp(""); setPending(null); setMapping(null); setDone(null); setRetry(null);
+    try { await fn(); } catch (e) {
+      const m = e instanceof Error ? e.message : "";
+      setError(m === CANCELLED ? "Import cancelled. Nothing was saved. Choose files to start again." : m || "Something went wrong reading that file.");
+      if (again && m !== CANCELLED) setRetry(() => again);
+    } finally { setBusy(null); }
   };
 
-  const onFiles = (list: FileList | File[]) => run(async () => {
-    const files = [...list];
+  const onFiles = (list: FileList | File[]) => { const files = [...list]; return run(() => readFiles(files), () => onFiles(files)); };
+  const readFiles = async (files: File[]) => {
     if (!files.length) return;
     setBusy({ text: "Reading and parsing in the background…", pct: 10 });
     const out = await importInWorker({ files, opts: { countWords } }, (d, t) => setBusy({ text: `Read ${d} of ${t} file${t > 1 ? "s" : ""}…`, pct: 10 + (60 * d) / t }));
     setBusy({ text: "Checking for duplicates…", pct: 90 });
     await handleOut(out, "file");
-  });
+  };
 
   const onGithub = () => run(async () => {
     setBusy({ text: "Fetching public activity from api.github.com…", pct: 30 });
@@ -87,9 +98,12 @@ export default function ImportPage() {
   });
 
   const confirm = async () => {
-    if (!pending) return;
-    await addImport({ platform: pending.platform, label: pending.label, unit: pending.unit, files: pending.files, fresh: pending.fresh, duplicates: pending.duplicates, skipped: pending.result.skipped, source: pending.source, schema: pending.result.schema, aggregates: pending.result.aggregates });
-    setPending(null); setMapping(null);
+    if (!pending || saving) return;
+    setSaving(true);
+    try { await addImport({ platform: pending.platform, label: pending.label, unit: pending.unit, files: pending.files, fresh: pending.fresh, duplicates: pending.duplicates, skipped: pending.result.skipped, source: pending.source, schema: pending.result.schema, aggregates: pending.result.aggregates });
+      setDone({ label: pending.label, added: pending.fresh.length, duplicates: pending.duplicates });
+      setPending(null); setMapping(null);
+    } catch (e) { setError(e instanceof Error ? `Saving failed, nothing was changed: ${e.message}` : "Saving failed, nothing was changed."); } finally { setSaving(false); }
   };
 
   const ts = pending?.fresh.map((r) => r.ts) ?? [];
@@ -100,8 +114,22 @@ export default function ImportPage() {
       <h1 className="text-4xl font-bold tracking-tight">Import studio</h1>
       <p className="mt-2 max-w-2xl text-muted">Files are read and parsed in this browser and stored in its local database. Nothing is uploaded to a server. You review exactly what will be kept before anything is saved.</p>
 
+      <ol className="mt-6 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Import steps">
+        {STEPS.map((n, i) => {
+          const at = done ? 7 : saving ? 6 : pending ? 4 : mapping || busy ? 3 : 2;
+          return <li key={n} aria-current={i + 1 === at ? "step" : undefined} className={i + 1 === at ? "font-bold" : i + 1 < at ? "text-fg" : "text-muted"}>{i + 1 < at ? "✓" : `${i + 1}.`} {n}</li>;
+        })}
+      </ol>
+      <section className="mt-6" aria-labelledby="src">
+        <h2 id="src" className="text-lg font-bold">1. Where is your data from?</h2>
+        <select className="field mt-2" aria-label="Source" value={expect} onChange={(e) => setExpect(e.target.value as PlatformId | "")}>
+          <option value="">Not sure, detect it for me</option>{SUPPORTED.map((p) => <option key={p} value={p}>{PLATFORMS[p].label}</option>)}<option value="custom">Something else (CSV)</option>
+        </select>
+        {expect && expect !== "custom" && <p className="mt-2 text-sm text-muted"><b className="text-fg">How to get it:</b> {PLATFORMS[expect].howTo}</p>}
+      </section>
+
       <section className="mt-8" aria-labelledby="up">
-        <h2 id="up" className="sr-only">Upload files</h2>
+        <h2 id="up" className="sr-only">2. Add files</h2>
         <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles(e.dataTransfer.files); }}
           className={`grid place-items-center rounded-2xl border-2 border-dashed p-10 text-center transition-colors ${drag ? "border-accent bg-raise" : "border-line"}`}>
           <Icon name="upload" className="mb-3 size-8 text-muted" />
@@ -111,12 +139,15 @@ export default function ImportPage() {
           <input ref={input} type="file" multiple accept=".json,.csv,.zip,.xlsx,.html,.htm,.txt,.tsv" hidden aria-label="Choose files to import" onChange={(e) => { if (e.target.files) onFiles(e.target.files); e.target.value = ""; }} />
         </div>
         {busy && (
-          <div className="mt-4" role="status"><div className="mb-1 text-sm text-muted">{busy.text}</div>
+          <div className="mt-4" role="status"><div className="mb-1 flex items-center justify-between gap-3 text-sm text-muted"><span>{busy.text}</span><button className="btn" onClick={cancelImports}>Cancel</button></div>
             <div className="h-1.5 overflow-hidden rounded-full bg-raise"><div className="h-full bg-accent transition-all" style={{ width: `${busy.pct}%` }} /></div></div>
         )}
         <label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-0.5 size-4 accent-[var(--accent)]" checked={countWords} onChange={(e) => setCountWords(e.target.checked)} />
           <span><b>Count most-used words and emoji</b> (Discord). Off by default. If on, message text is read in memory during import and only the counts are kept; the text itself is never stored.</span></label>
-        {error && <p role="alert" className="mt-4 rounded-lg border border-danger/50 bg-danger/10 p-3 text-sm text-danger">{error}</p>}
+        {error && <p role="alert" className="mt-4 rounded-lg border border-danger/50 bg-danger/10 p-3 text-sm text-danger">{error}{retry && <button className="btn ml-3" onClick={retry}>Try again</button>}</p>}
+        {done && (
+          <div role="status" className="mt-4 rounded-lg border border-line bg-raise p-4 text-sm"><b>Imported {fmtNumber(done.added)} {done.label} records.</b> {done.duplicates ? `${fmtNumber(done.duplicates)} were already in your library and weren't added again. ` : ""}Nothing left this browser. <Link href="/studio" className="underline">Create a Wrapped</Link></div>
+        )}
       </section>
 
       {fp && (
@@ -169,6 +200,18 @@ export default function ImportPage() {
               <div key={k}><dt className="label">{k}</dt><dd className="mt-0.5 text-xl font-bold">{v}</dd></div>
             ))}
           </dl>
+          {(() => {
+            const d = diagnose(pending.platform, pending.result, pending.fresh, pending.duplicates, pending.quality);
+            return (
+              <div className="mt-4 grid gap-4 rounded-xl bg-raise p-4 text-sm sm:grid-cols-2" aria-label="Import diagnostics">
+                <div><p className="label">Detected</p><p><b>{pending.detected ? pending.label : "Manual mapping"}</b> · {d.processed.toLocaleString()} records read, {d.fresh.toLocaleString()} new, {d.duplicates.toLocaleString()} duplicate, {d.skipped.toLocaleString()} skipped</p>
+                  {d.coverage && <p className="mt-1 text-muted">Covers {d.coverage.from} to {d.coverage.to}: {d.coverage.activeDays} active of {d.coverage.days} days.</p>}</div>
+                <div><p className="label">Stats this unlocks</p><ul className="text-muted">{d.stats.map((s) => <li key={s}>✓ {s}</li>)}</ul></div>
+                {d.unsupported.length > 0 && <div><p className="label">Not in this export (shown as unavailable, never zero)</p><ul className="text-muted">{d.unsupported.map((u) => <li key={u.field}>{u.field}: missing on {u.rows.toLocaleString()} rows</li>)}</ul></div>}
+                {d.ignoredFiles.length > 0 && <div><p className="label">Files not used</p><ul className="text-muted">{d.ignoredFiles.slice(0, 8).map((f) => <li key={f.name}>{f.name}: {f.note}</li>)}</ul></div>}
+              </div>
+            );
+          })()}
           <p className="mt-3 text-sm text-muted">Layout: <code>{pending.result.schema}</code>{pending.quality && <> · Data quality: <b className={pending.quality.level === "good" ? "text-fg" : "text-danger"}>{pending.quality.level}</b> ({Math.round(pending.quality.validShare * 100)}% of rows readable)</>}</p>
           {pending.quality?.notes.map((n) => <p key={n} className="text-sm text-muted">• {n}</p>)}
           {pending.result.warnings.map((w) => <p key={w} className="mt-3 text-sm text-muted">ⓘ {w}</p>)}
@@ -176,7 +219,7 @@ export default function ImportPage() {
             <tbody>{pending.fresh.slice(0, 5).map((r, i) => <tr key={i} className="border-t border-line"><td className="py-1.5 pr-4 text-muted">{new Date(r.ts).toISOString().slice(0, 16).replace("T", " ")}</td><td className="pr-4">{r.entity}</td><td className="pr-4">{r.item ?? "—"}</td><td>{fmtShort(r.value, pending.unit)}</td></tr>)}</tbody></table></div>
           <p className="mt-4 rounded-lg bg-raise p-3 text-sm"><b>What will be stored:</b> timestamp, {PLATFORMS[pending.platform].entityNoun.replace(/ies$/, "y").replace(/s$/, "")} name{pending.platform === "custom" ? "" : `, ${PLATFORMS[pending.platform].itemNoun.replace(/s$/, "")} name`} and the amount. {pending.platform === "discord" ? "Message text, attachments and DM participant names are never read." : "Nothing else from the file is kept."}</p>
           <div className="mt-5 flex gap-3">
-            <button className="btn btn-primary" disabled={!pending.fresh.length} onClick={confirm}>{pending.fresh.length ? `Import ${fmtNumber(pending.fresh.length)} records` : "Nothing new to import"}</button>
+            <button className="btn btn-primary" disabled={!pending.fresh.length || saving} onClick={confirm}>{saving ? "Saving…" : pending.fresh.length ? `Import ${fmtNumber(pending.fresh.length)} records` : "Nothing new to import"}</button>
             <button className="btn" onClick={() => setPending(null)}>Cancel</button>
           </div>
         </section>

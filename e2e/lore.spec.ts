@@ -543,3 +543,22 @@ test("Lore Timeline: filter by platform and kind, jump to a month", async ({ pag
   await expect(tl.getByRole("heading", { level: 3 }).first()).toBeVisible();
   await expect(tl.getByRole("button", { name: "Next month" })).toBeEnabled();
 });
+
+test("guided import: steps, diagnostics, wrong-source warning, done state", async ({ page }) => {
+  await page.goto("/import");
+  const steps = page.getByRole("list", { name: "Import steps" });
+  await expect(steps.getByRole("listitem").nth(1)).toHaveAttribute("aria-current", "step");
+  await page.getByLabel("Source", { exact: true }).selectOption("discord");
+  await expect(page.getByText(/How to get it:/)).toBeVisible();
+  await page.setInputFiles('input[type="file"]', spotifyFile);
+  const diag = page.getByLabel("Import diagnostics");
+  await expect(diag).toContainText("Spotify");
+  await expect(diag).toContainText("60 records read, 60 new, 0 duplicate");
+  await expect(diag).toContainText(/Covers \d{4}-\d{2}-\d{2} to/);
+  await expect(diag).toContainText("Stats this unlocks");
+  await expect(page.getByText(/You chose Discord, but this looks like Spotify/)).toBeVisible();
+  await expect(steps.getByRole("listitem").nth(3)).toHaveAttribute("aria-current", "step");
+  await page.getByRole("button", { name: /Import 60 records/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Imported 60 Spotify records/ })).toBeVisible();
+  await expect(steps.getByRole("listitem").nth(6)).toHaveAttribute("aria-current", "step");
+});

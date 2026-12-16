@@ -32,8 +32,18 @@ function call<T>(msg: Record<string, unknown>, onProgress?: Pending["onProgress"
   return new Promise<T>((resolve, reject) => { pending.set(id, { resolve: resolve as Pending["resolve"], reject, onProgress }); w.postMessage({ id, ...msg }); });
 }
 
+export const CANCELLED = "Import cancelled.";
+
+/** Stops running imports: the worker is terminated (and recreated on demand) and waiting callers get CANCELLED. */
+export function cancelImports() {
+  worker?.terminate();
+  worker = undefined;
+  pending.forEach((p) => p.reject(new Error(CANCELLED)));
+  pending.clear();
+}
+
 export async function importInWorker(input: JobInput, onProgress?: (d: number, t: number) => void): Promise<JobOutput> {
-  try { const r = call<JobOutput>({ op: "import", input }, onProgress); if (r) return await r; } catch { /* fall through to main thread */ }
+  try { const r = call<JobOutput>({ op: "import", input }, onProgress); if (r) return await r; } catch (e) { if (e instanceof Error && e.message === CANCELLED) throw e; /* otherwise fall through to main thread */ }
   return runJob(input, onProgress);
 }
 
