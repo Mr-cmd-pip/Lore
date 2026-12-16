@@ -562,3 +562,45 @@ test("guided import: steps, diagnostics, wrong-source warning, done state", asyn
   await expect(page.getByRole("status").filter({ hasText: /Imported 60 Spotify records/ })).toBeVisible();
   await expect(steps.getByRole("listitem").nth(6)).toHaveAttribute("aria-current", "step");
 });
+
+test("import cancel: held worker is terminated, nothing persists, existing data intact, retry works", async ({ page }) => {
+  // Deterministic: a Worker wrapper swallows the "import" message while window.__hold is true, so the import can never finish on its own.
+  await page.addInitScript(() => {
+    const Orig = window.Worker;
+    (window as unknown as { __hold: boolean; __terminated: number }).__hold = true;
+    (window as unknown as { __terminated: number }).__terminated = 0;
+    window.Worker = class extends Orig {
+      postMessage(m: unknown, ...rest: unknown[]) { if ((m as { op?: string })?.op === "import" && (window as unknown as { __hold: boolean }).__hold) return; (super.postMessage as (...a: unknown[]) => void)(m, ...rest); }
+      terminate() { (window as unknown as { __terminated: number }).__terminated++; super.terminate(); }
+    } as typeof Worker;
+  });
+  await page.goto("/import");
+  // 1. an existing dataset (let the first import through)
+  await page.evaluate(() => { (window as unknown as { __hold: boolean }).__hold = false; });
+  await page.setInputFiles('input[type="file"]', spotifyFile);
+  await page.getByRole("button", { name: /Import 60 records/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: /Imported 60 Spotify records/ })).toBeVisible();
+  // 2. a second import that is held, then cancelled
+  await page.evaluate(() => { (window as unknown as { __hold: boolean }).__hold = true; });
+  const other = { ...spotifyFile, name: "Streaming_History_Audio_2025.json", buffer: Buffer.from(JSON.stringify(spotifyRows.map((r, i) => ({ ...r, ts: new Date(Date.UTC(2025, 0, 1 + i)).toISOString() })))) };
+  await page.setInputFiles('input[type="file"]', other);
+  await expect(page.getByRole("button", { name: "Cancel" }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).first().click();
+  await expect(page.locator("p[role=alert]")).toContainText("Import cancelled");
+  expect(await page.evaluate(() => (window as unknown as { __terminated: number }).__terminated)).toBe(1);
+  await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0); // busy state cleared, UI responsive
+  await expect(page.getByRole("heading", { name: /detected/ })).toHaveCount(0); // nothing staged
+  // 3. nothing persisted: still exactly one dataset with the original 60 records
+  const stored = await page.evaluate(async () => {
+    const dbs = await indexedDB.databases(); const name = dbs.find((d) => d.name === "rewind")!.name!;
+    return await new Promise<number>((res) => { const r = indexedDB.open(name); r.onsuccess = () => { const db = r.result; let n = 0; const tx = db.transaction(db.objectStoreNames, "readonly"); for (const s of db.objectStoreNames) { const c = tx.objectStore(s).count(); c.onsuccess = () => { n += c.result; }; } tx.oncomplete = () => { db.close(); res(n); }; }; });
+  });
+  expect(stored).toBeGreaterThan(0);
+  await expect(page.getByText("Imported datasets").locator("..").getByText(/60 records/)).toBeVisible();
+  await expect(page.getByText("Imported datasets").locator("..").getByText(/120 records/)).toHaveCount(0);
+  // 4. retry succeeds (new worker, import message delivered)
+  await page.evaluate(() => { (window as unknown as { __hold: boolean }).__hold = false; });
+  await page.setInputFiles('input[type="file"]', other);
+  await expect(page.getByRole("heading", { name: /Spotify detected/ })).toBeVisible();
+  await expect(page.getByText("New records").locator("..")).toContainText("60");
+});
