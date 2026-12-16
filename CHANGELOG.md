@@ -1,7 +1,7 @@
 # Changelog
 
-## Unreleased
-- Reverted the 1.0.0 UI polish (sidebar icons, landing hero, dashboard) at the owner's request. The `v1.0.0` tag still contains it.
+## 1.0.1 (2026-12-16)
+- Reverted the 1.0.0 UI polish (sidebar icons, landing hero, dashboard) at the owner's request. `v1.0.0` still contains it; 1.0.1 is the same app without that UI polish.
 
 ## 1.0.0 (2026-12-16)
 First stable release, published on the owner's explicit decision. Not yet done: physical-device testing (`docs/DEVICE_TESTING.md`) and real beta feedback; only the ChatGPT importer has been validated against a real export, so the other importers remain labelled Experimental. Cloud features remain off.

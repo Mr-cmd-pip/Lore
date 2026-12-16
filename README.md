@@ -4,7 +4,7 @@
 
 Turns the data you already own into a Wrapped-style, swipeable recap. **Local-first:** files are parsed in the browser, stored in IndexedDB and analysed by a deterministic TypeScript engine. Accounts, sync and sharing are optional extras that need a Supabase project; guest mode needs no backend, no environment variables and no secrets.
 
-> **Status: v1.0.0.** Local-first guest mode works without any backend. Cloud features (accounts, sync, public share links) are built but switched off. Only the ChatGPT importer has been validated against a real export; the others stay labelled Experimental.
+> **Status: v1.0.1.** Local-first guest mode works without any backend. Cloud features (accounts, sync, public share links) are built but switched off. Only the ChatGPT importer has been validated against a real export; the others stay labelled Experimental.
 
 ![A Spotify recap at 16:9, all slides](docs/screenshots/recap-16x9.png)
 *Synthetic demo data only. The same slides export natively at 9:16, 1:1, 4:5 and 16:9.*
@@ -26,7 +26,7 @@ npx playwright test --project=firefox --project=webkit   # other engines
 - **Guided import** with diagnostics: detected platform, coverage, duplicates, skipped rows, unsupported fields, cancel and retry.
 - **Optional cloud (built, off in beta builds):** guest / private / account modes, consent-based sync of derived stats only, public share links (`/r/…`) showing only approved statistics.
 
-## Honest status (v1.0.0)
+## Honest status (v1.0.1)
 - **Only the ChatGPT importer has met a real export** (one export, counts and date range matched). Spotify, Discord, GitHub, Netflix, YouTube, Letterboxd and Strava are fixture-tested and labelled *Experimental*. See `docs/PLATFORMS.md`.
 - **Accounts, sync, OAuth sign-in and public share links are switched off** in beta and production builds (`NEXT_PUBLIC_LORE_CHANNEL`), because they have not been run against a live Supabase stack. Schema and RLS are tested on PGlite only. See `docs/SUPABASE.md`, `docs/SECURITY.md`.
 - Video and PDF export are experimental and browser-dependent. See `docs/EXPORT.md`.
