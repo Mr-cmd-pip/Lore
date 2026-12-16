@@ -15,8 +15,10 @@ export default function Landing() {
   const reduced = useReducedMotion();
   const level = reduced ? "off" : "full";
   const progress = useMotionValue(0.5);
-  const sample = useMemo(() => { const cfg = demoConfig(["demo:spotify"]); return { cfg, sources: demoSources(cfg) }; }, []);
-  const cards = useMemo(() => (["signal", "paper", "ultraviolet"] as const).map((p) => { const cfg = demoConfig(undefined, p); return { cfg, sources: demoSources(cfg) }; }), []);
+  // Palette only restyles; the analysed data is identical, so analyse the three demo sources once (it ran 10 times, ~1 s of main-thread work on a mid-range phone).
+  const demo = useMemo(() => demoSources(demoConfig()), []);
+  const sample = useMemo(() => ({ cfg: demoConfig(["demo:spotify"]), sources: demo.filter((x) => x.key === "demo:spotify") }), [demo]);
+  const cards = useMemo(() => (["signal", "paper", "ultraviolet"] as const).map((p) => ({ cfg: demoConfig(undefined, p), sources: demo })), [demo]);
 
   return (
     <LevelCtx.Provider value={level}>

@@ -68,6 +68,8 @@ for (const n of sizes) {
   await ctx.close();
 }
 
+if (process.env.IMPORT_ONLY) { await browser.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(0); }
+
 // load + routes + animation, desktop and throttled "mobile" (Pixel 7 viewport, 4x CPU slowdown via CDP)
 for (const mode of ["desktop", "mobile-4xCPU"]) {
   const ctx = await browser.newContext(mode === "desktop" ? { viewport: { width: 1280, height: 800 } } : { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, hasTouch: true, isMobile: true });

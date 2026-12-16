@@ -1,11 +1,14 @@
 "use client";
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildSlides, resolvePeriod, type RecapConfig, type SlideKind, type SourceData } from "@/lib/recap";
-import { ExportStudio } from "./ExportStudio";
 import { LevelCtx, MorphBackdrop } from "./motion";
 import { SlideBody } from "./SlideView";
 import { Stage } from "./slides";
+
+// Only needed once someone opens Export: keeps jszip, html-to-image and the recorder out of the recap's first load.
+const ExportStudio = dynamic(() => import("./ExportStudio").then((m) => m.ExportStudio), { ssr: false });
 
 const DURATION = 7;
 
