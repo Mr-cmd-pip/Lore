@@ -1,4 +1,23 @@
-# Lore: implementation report (2026-12-16)
+# Lore: implementation report
+
+## v0.9.0-beta.1 (release candidate), 2026-12-16
+Controlled private beta; no new product features. Details: `CHANGELOG.md`, `RELEASE_CHECKLIST.md`, `docs/SECURITY.md`, `docs/PERFORMANCE.md`, `docs/DEPLOY.md`.
+
+| Check (final tested commit `6f58f62`) | Result |
+|---|---|
+| ESLint / `tsc` | clean / clean |
+| Vitest | 223 passed, 17 skipped (live Supabase, needs Docker); intermittent single failure seen once, unidentified, see checklist |
+| Playwright desktop + mobile + Firefox + WebKit + visual | **242 passed**, 8.6 min |
+| Video (serial, 3 engines) | 3 passed |
+| Fresh clone, `npm ci`, `next build`, no env vars | pass; all routes served |
+| `npm audit` | 0 vulnerabilities |
+
+**Bugs found by this pass:** import of >120k records overflowed the stack; forged-header ZIP bombs; archetype widget baked into exports; 1:1 summary overlap; silent video truncation (browser limit, now detected); a WebKit-only breakage caused by my own `upgrade-insecure-requests` directive, caught by the WebKit run and fixed.
+**Blocked:** real exports for 7 importers (none available), live Supabase tests (Docker off), Linux visual baselines (need a CI run, i.e. a push, which needs approval).
+**Not claimed:** real-world compatibility beyond ChatGPT; production readiness of any cloud feature; absolute security or regulatory compliance.
+
+---
+
 
 > Updated for the Visual Refinement / Export Fidelity / Release Candidate pass. Latest numbers are in the first table; the milestone table below it is the original build. Release status: `RELEASE_CHECKLIST.md`.
 

@@ -1,35 +1,43 @@
-# Lore: release checklist (guest-first beta)
+# Lore v0.9.0-beta.1: release checklist
 
-Status as of 2026-12-16. Every box marked done was run in this repo; nothing here is a claim about real-world exports except where stated.
+Controlled private beta. Status as of 2026-12-16. Every checked box was run in this repo; unchecked boxes are open gates. Nothing here claims real-world compatibility beyond what is stated.
 
 ## Feature classification
 | Class | Features |
 |---|---|
-| **Fully implemented** (works offline in guest mode, unit + e2e tested) | Import studio (7-step guided flow, diagnostics, cancel/retry), custom CSV/XLSX mapper, Spotify/Discord/GitHub-events/Netflix/ChatGPT/YouTube/Letterboxd/Strava parsers *on synthetic fixtures*, analytics, story viewer (all platform slides, calendar, motifs), Export Studio (PNG up to 4K / zip, video, per-slide PDF), Life Lore 2.0, Loreprint 2.0 (PNG + SVG), Lore Identity (10 identities, per-card PNG), Timeline, Lore vs. Lore, settings/delete-all |
-| **Verified on a real export** | ChatGPT only (1 export, counts validated). Nothing else. |
-| **Fixture-only** (built from community docs, never met a real export) | Spotify, Discord, GitHub events, Netflix, YouTube, Letterboxd, Strava (incl. unit rules for distance/elevation) |
-| **Needs live credentials / services** (coded + unit-tested, never run live) | Supabase sign-in (email, Google, GitHub), consent sync, public share links `/r/…`, GitHub OAuth integration (real commit/language totals), account deletion route. Schema + RLS verified only on PGlite. |
-| **Experimental** | Video export (MediaRecorder; container is whatever the browser records; real-time, tab must stay visible); PDF (browser print dialog, page size honoured by Chromium/Firefox, Safari uses default paper); non-9:16 exports centre a portrait card |
-| **Unsupported / not built** | Reddit, MAL/AniList, Last.fm, Steam, Instagram/TikTok importers; WebCodecs MP4; per-link OG images; Spotify/Discord OAuth (deliberately export-only) |
+| **Verified with real data** | ChatGPT import (one real export: 2,572 prompts, 0 skipped, date range and UI preview matched). Nothing else. |
+| **Verified with synthetic fixtures** | Spotify, Discord, GitHub events, Netflix, YouTube, Letterboxd, Strava importers (incl. Strava unit rules); custom CSV/XLSX mapper; analytics; story viewer; Export Studio PNG (4 native layouts), Life Lore, Loreprint, Lore Identity, Timeline, Lore vs. Lore; guided import with cancel; delete-all; Help & feedback; security hardening |
+| **Implemented but externally unverified** | Supabase sign-in, consent sync, share links, account deletion route (PGlite RLS tests only; live tests written, never run); GitHub OAuth integration; GitHub public-activity fetch against the real API (fixture-tested) |
+| **Experimental** | Video export (browser-dependent container; Chromium can truncate under CPU load, detected and warned); PDF via browser print; all importers except ChatGPT (labelled in-app) |
+| **Disabled in beta** | All cloud features (channel gate), unless `NEXT_PUBLIC_LORE_CLOUD=verified` |
+| **Unsupported / not built** | Reddit, MyAnimeList, AniList, Last.fm, Steam, Instagram, TikTok importers; WebCodecs MP4; per-link OG images; Spotify/Discord OAuth (export-only by design) |
 
-## Beta gate
-- [x] `tsc --noEmit` clean · [x] ESLint clean · [x] Vitest 213/213 (19 files)
-- [x] Playwright desktop + mobile + Firefox + WebKit + visual: **224 passed** (one 8.0 min run); axe re-run on desktop after adding `/identity`: 25 passed (light + dark)
-- [x] `next build` passes · [x] `npm audit`: 0 vulnerabilities
-- [x] Route audit (14 routes): 200s, 0 console errors, 0 dead internal links, no placeholder wording; the only disabled buttons are state-dependent (empty GitHub field, first/last reorder arrows, delete-all awaiting confirmation)
-- [x] Guest mode makes no Supabase requests (e2e) and needs no env vars
-- [x] No secrets in the repo; private data only under git-ignored `private-data/` (absent)
-- [x] Cloud features hidden or marked unavailable when Supabase isn't configured
-- [ ] **Real Spotify and Discord exports** (requested from the user; not yet received): validate counts only, then move them from *Fixture-only* to *Verified*
-- [ ] Run `supabase start && supabase db reset` and the RLS tests on a real local stack (Docker was off)
-- [ ] Live OAuth/sign-in pass with a Supabase project and GitHub OAuth apps
-- [ ] Visual baselines exist for macOS only (`e2e/visual.spec.ts-snapshots/*-darwin.png`); regenerate on Linux before adding a CI job
-- [ ] CI jobs for Firefox/WebKit/axe (currently run locally)
-- [ ] Lighthouse / real-device mobile profiling (not done; see REPORT.md → Performance)
+## Release gates
+### Passed (on commit `6f58f62` plus a test-timeout/doc commit; see report for the exact final hash)
+- [x] ESLint clean · [x] `tsc --noEmit` clean
+- [x] Vitest **223 passed, 17 skipped** (the 17 are the live-Supabase tests, skipped without a local stack). One unidentified failure occurred in 1 of 3 runs after the last code change; 10 consecutive runs afterwards passed. Two heavy tests had a 5 s default timeout that was raised; treat Vitest as *intermittent under load* until proven otherwise.
+- [x] Playwright desktop + mobile + Firefox + WebKit + visual: **242 passed**, 0 failed, 8.6 min (includes 37 visual baselines and axe on 13 pages × light/dark)
+- [x] `npm run test:e2e:video` (serial; Chromium, Firefox, WebKit): **3 passed**
+- [x] `next build` passes · [x] **fresh clone + `npm ci` + `next build` with an empty environment** passes and serves all routes (200s, unknown path 404, headers present)
+- [x] `npm audit`: 0 vulnerabilities
+- [x] History audit (all commits): no secrets, `.env`, archives or personal datasets; only demo-data baselines are images
+- [x] Guest mode makes no Supabase requests and needs no env vars
+- [x] Cloud off in beta/production builds even with Supabase vars set (unit-tested)
+- [x] ZIP bombs with forged headers rejected at the real size (unit-tested); delete-all empties every IndexedDB store (e2e)
 
-## Known limitations (to show testers)
-- Parsers for everything except ChatGPT are unverified against real exports.
-- Strava distance is only shown when the unit is provable from the header or from two `Distance` columns; a plain single `Distance` column is treated as unavailable with a warning.
-- Video export: real-time, cross-fade/push-in rather than the live slide-in motion, Firefox "video export records a real file" is a known load-sensitive flake (passes alone).
-- CSP keeps `'unsafe-inline'` for scripts (reasoned in `next.config.ts`); rate limits are per instance until a shared store is wired.
-- Identity labels describe data patterns, not people; below 20 events the card is neutral.
+### Open (do not publish publicly until these are closed)
+- [ ] **Real exports** for Spotify, Discord, GitHub, YouTube, Netflix, Letterboxd, Strava (none were available; `private-data/` absent). Validate counts, date range, timezone handling and duplicates against an independent count, aggregate results only.
+- [ ] **Live Supabase stack:** `scripts/verify-supabase-local.sh` (needs Docker; Docker was not running). Until it passes, the cloud stays off.
+- [ ] Live OAuth/sign-in pass with a dedicated Supabase project and GitHub OAuth app.
+- [ ] **Linux visual baselines:** CI job exists (pinned Playwright container, `workflow_dispatch` regenerates and uploads them) but has never run because nothing has been pushed. Baselines are macOS-only.
+- [ ] Real-device mobile testing (only emulation and Lighthouse so far).
+- [ ] Real-user feedback from the private beta.
+- [ ] **Before publishing the repository:** commit author metadata contains a personal email address. Decide whether to rewrite history or accept it; this was not changed.
+
+## Known limitations (tell testers)
+- Importers other than ChatGPT are unverified on real exports; use Help & feedback if numbers look wrong.
+- Strava distance appears only when its unit is provable; otherwise omitted with a warning.
+- Video is real-time and browser-dependent; Chromium may record a shorter file under load (a warning says so).
+- CSP keeps `'unsafe-inline'` for scripts; rate limits are per instance unless Upstash is configured (`docs/SECURITY.md`).
+- Identity labels describe data patterns, not people; under 20 events the card is neutral.
+- Demo recap on a slow simulated mobile network scores Lighthouse performance 85 (`docs/PERFORMANCE.md`).

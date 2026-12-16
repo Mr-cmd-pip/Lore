@@ -38,5 +38,5 @@ describe("large imports", () => {
     const d = diagnose("strava", res(recs), recs, 0);
     expect(d.processed).toBe(n);
     expect(d.coverage?.from).toBe("2024-01-01");
-  });
+  }, 60_000);
 });

@@ -105,3 +105,14 @@ Resume point for future sessions. Update at the end of every milestone.
 - **Parser/import improvements**: `importDiag.ts` (coverage, processed/duplicate/skipped, unlocked stats, unsupported fields, unused files), cancellable worker (`cancelImports`).
 - **Security/perf**: CSP nonce decision documented in `next.config.ts`; `RateStore`; measurements in REPORT.md.
 - **Blockers**: real Spotify/Discord exports (user waiting on the services), live Supabase/OAuth credentials. Neither blocked the work above.
+
+## v0.9 beta pass (2026-12-16)
+- **Freeze:** no new importers or features; classification in RELEASE_CHECKLIST.md.
+- **Phase 2 (real exports) blocked:** `private-data/` absent. Importers other than ChatGPT labelled Experimental in-app.
+- **Tests:** import-cancel e2e (worker terminated, nothing persisted); `@video` serial projects; Firefox flake root-caused (fixed 60 s wait vs ~48 s serial export under load); Chromium MediaRecorder truncation detected and warned; deterministic visual settle; Linux baseline CI job (never run).
+- **Performance:** measured 10k to 1M records; fixed a stack overflow and a 10x redundant analysis on the landing page. See docs/PERFORMANCE.md.
+- **Native exports:** 1:1, 4:5, 16:9 composed natively, geometry-tested across 47 slides x 4 ratios.
+- **Security:** streaming capped ZIP inflate; Upstash rate-limit adapter with honest instance fallback; release-channel gate; error/404 pages; deletion test checks the database is empty. Decision: nonce CSP rejected (forces dynamic rendering of every page).
+- **Supabase:** live integration tests + runner script written, not run (Docker down). PGlite tests kept.
+- **Beta mode:** /help page (availability states, per-platform guides, data flow, local-only previewable report).
+- **Lesson:** `upgrade-insecure-requests` breaks http://localhost in WebKit; now only sent for https sites. The 4-engine run is what caught it, so partial runs are not enough.

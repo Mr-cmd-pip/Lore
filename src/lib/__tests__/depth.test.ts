@@ -121,5 +121,5 @@ describe("large datasets", () => {
     expect(s.extras.yearly.length).toBe(2);
     expect(t1 - t0).toBeLessThan(8000);
     expect(t2 - t1).toBeLessThan(8000);
-  });
+  }, 30_000); // wall-clock assertion inside stays at 8 s; the Vitest default of 5 s was flaky on a loaded laptop
 });
