@@ -80,7 +80,8 @@ export function IntroSlide({ all, cfg, period, progress }: Omit<SlideProps, "s">
   const multi = all.length > 1;
   return (
     <Frame kind="intro" seed="intro" cfg={cfg} progress={progress} pattern={multi ? undefined : INTRO[all[0].platform]?.pattern}>
-      <div className="mt-auto">
+      <div className="absolute inset-x-0 bottom-0 h-[62%]" aria-hidden style={{ background: "linear-gradient(to top, var(--rw-bg) 8%, color-mix(in srgb, var(--rw-bg) 70%, transparent) 55%, transparent)" }} />
+      <div className="relative mt-auto">
         <Rise className="mb-[4cqw] flex items-center gap-[2cqw] text-[4cqw] font-bold"><Chevrons size="5cqw" /> LORE · {period}</Rise>
         <Words className="display block text-[17cqw]" text={multi ? "Your digital life, as lore." : `Your ${all[0].platform === "custom" ? all[0].label : PLATFORMS[all[0].platform].label}, as lore.`} delay={0.2} />
         <Rise delay={1} className="mt-[5cqw] max-w-[72cqw] text-[4.2cqw] leading-snug opacity-80">{!multi && INTRO[all[0].platform] ? `${INTRO[all[0].platform].line} ` : ""}Every number ahead is counted from your own data. Nothing is estimated.</Rise>
@@ -122,7 +123,7 @@ export function PeakSlide({ s, cfg, period, progress }: SlideProps) {
     <Frame kind="peak" seed={s.key + "p"} cfg={cfg} progress={progress}>
       <Kicker s={s} period={period} />
       <Rise delay={0.1} className="mt-[10cqw] text-[5cqw] font-semibold">Your biggest day was</Rise>
-      <Words className="display block text-[19cqw]" text={fmtDay(st.peakDay!.day)} delay={0.25} />
+      <Words className={`display block ${fmtDay(st.peakDay!.day).length > 9 ? "text-[13cqw]" : "text-[19cqw]"}`} text={fmtDay(st.peakDay!.day)} delay={0.25} />
       <Rise delay={0.8} className="mt-[3cqw] text-[8cqw] font-bold" style={{ color: "var(--rw-a)" }}>{fmtShort(st.peakDay!.value, s.unit)}</Rise>
       <div className="mt-auto flex h-[24cqw] items-end gap-[2cqw]" aria-label="Activity by weekday">
         {wd.map((v, i) => (
@@ -167,7 +168,7 @@ export function TopSlide({ s, cfg, period, progress }: SlideProps) {
         ))}
       </ol>
       <Rise delay={1.2} className="mt-auto text-[3.4cqw] opacity-80">
-        {s.stats.topItems[0] ? `Top ${PLATFORMS[s.platform].itemNoun.replace(/s$/, "")}: ${s.stats.topItems[0].name}${s.stats.topItems[0].sub ? ` — ${s.stats.topItems[0].sub}` : ""} · ` : ""}{fmtNumber(s.stats.distinctEntities)} {PLATFORMS[s.platform].entityNoun} in total
+        {s.stats.topItems[0] && s.platform !== "chatgpt" ? `Top ${PLATFORMS[s.platform].itemNoun.replace(/s$/, "")}: ${s.stats.topItems[0].name}${s.stats.topItems[0].sub ? ` — ${s.stats.topItems[0].sub}` : ""} · ` : ""}{fmtNumber(s.stats.distinctEntities)} {PLATFORMS[s.platform].entityNoun} in total
       </Rise>
     </Frame>
   );
@@ -189,7 +190,7 @@ export function HighlightsSlide({ s, cfg, period, progress }: SlideProps) {
                 <span className="shrink-0 text-[4.2cqw]" style={{ color: "var(--rw-a)" }}>{r.v}</span>
               </div>
             ))}
-            {sec.note && <div className="mt-[1.2cqw] text-[3cqw] leading-snug opacity-75">{sec.note}</div>}
+            {sec.note && <div className="mt-[1.2cqw] text-[3.4cqw] leading-snug opacity-75">{sec.note}</div>}
           </Rise>
         ))}
       </div>
@@ -369,7 +370,7 @@ export function OverviewSlide({ all, cfg, progress }: Omit<SlideProps, "s" | "pe
 
 export function SummaryCard({ sources, period, kinds, ratio, animated = true, inset = false }: { sources: SourceData[]; cfg: RecapConfig; period: string; kinds: Set<SlideKind>; ratio: number; animated?: boolean; inset?: boolean }) {
   const live = sources.filter((s) => !s.stats.empty);
-  const cols = ratio >= 1 ? Math.max(1, live.length) : 1;
+  const cols = ratio >= 1 ? Math.max(1, live.length) : live.length >= 3 ? 2 : 1;
   const width = ratio < 1 ? 86 : ratio * 100 - 14;
   const avail = (width - 4 * (cols - 1)) / cols;
   const demo = live.some((s) => s.demo);
@@ -380,14 +381,14 @@ export function SummaryCard({ sources, period, kinds, ratio, animated = true, in
         <span className="flex items-center gap-[1.6cqmin]"><Chevrons size="4.2cqmin" /> LORE · {period}</span>
         {demo && <span className="rounded-full border-[0.3cqmin] border-current px-[2cqmin] py-[0.6cqmin]">DEMO DATA</span>}
       </div>
-      <div className="grid gap-[4cqmin]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+      <div className="grid gap-[3cqmin]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {live.map((s, i) => {
           const { n, label } = statNumber(s.stats.total, s.unit);
           const st = s.stats;
           return (
             <R key={s.key} i={i}>
               <div className="flex items-center gap-[1.6cqmin] text-[3.2cqmin] font-bold"><span className="size-[2.4cqmin] rounded-full" style={{ background: s.accent }} />{s.label}</div>
-              {kinds.has("total") && <div className="display whitespace-nowrap" style={{ fontSize: `${fit(fmtNumber(n).length, cols > 1 ? 14 : live.length === 1 ? 30 : live.length === 2 ? 20 : 15, avail)}cqmin`, color: "var(--rw-a)" }}>{fmtNumber(n)}</div>}
+              {kinds.has("total") && <div className="display whitespace-nowrap" style={{ fontSize: `${fit(fmtNumber(n).length, cols > 1 ? 14 : Math.min(30, 40 / live.length), avail)}cqmin`, color: "var(--rw-a)" }}>{fmtNumber(n)}</div>}
               {kinds.has("total") && <div className="text-[3.6cqmin] font-bold">{label}</div>}
               <div className="mt-[1cqmin] flex flex-col gap-[0.4cqmin] text-[3cqmin] opacity-90">
                 {kinds.has("top") && st.topEntities[0] && <span className="truncate">#1 {PLATFORMS[s.platform].entityNoun.replace(/ies$/, "y").replace(/s$/, "")}: <b>{st.topEntities[0].name}</b></span>}

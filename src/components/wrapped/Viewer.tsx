@@ -17,17 +17,18 @@ const slideVariants = {
   exit: (c: { axis: "x" | "y"; sign: number; level: string }) => (c.level === "off" ? { opacity: 0 } : { opacity: 0, [c.axis]: `${-c.sign * 40}%` }),
 };
 
-export function Viewer({ cfg, sources, onClose, embedded = false }: { cfg: RecapConfig; sources: SourceData[]; onClose?: () => void; embedded?: boolean }) {
+/** `frozen` freezes the viewer on `initialIndex` with motion off: used for deterministic screenshots. */
+export function Viewer({ cfg, sources, onClose, embedded = false, frozen = false, initialIndex = 0 }: { cfg: RecapConfig; sources: SourceData[]; onClose?: () => void; embedded?: boolean; frozen?: boolean; initialIndex?: number }) {
   const reduced = useReducedMotion();
-  const level = reduced ? "off" : cfg.intensity;
+  const level = reduced || frozen ? "off" : cfg.intensity;
   const { label: period } = resolvePeriod(cfg.period);
   const slides = useMemo(() => buildSlides(cfg, sources), [cfg, sources]);
   const live = useMemo(() => sources.filter((s) => !s.stats.empty), [sources]);
   const kinds = useMemo(() => new Set<SlideKind>(cfg.order.filter((k) => !cfg.hidden.includes(k))), [cfg]);
 
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => Math.max(0, Math.min(initialIndex, buildSlides(cfg, sources).length - 1)));
   const [nav, setNav] = useState({ axis: "x" as "x" | "y", sign: 1 });
-  const [paused, setPaused] = useState(!!reduced); // reduced motion: manual advance, no auto-play
+  const [paused, setPaused] = useState(!!reduced || frozen); // reduced motion: manual advance, no auto-play
   const [exportFmt, setExportFmt] = useState<FormatId | null>(null);
   const [videoOpen, setVideoOpen] = useState(false);
   const still = useMotionValue(1); // slides rendered for video sit at their final state
