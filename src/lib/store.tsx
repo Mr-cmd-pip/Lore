@@ -1,6 +1,7 @@
 "use client";
 import { clear, del, set } from "idb-keyval";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { extent } from "./format";
 import { db, loadSource as loadFrom, read } from "./records";
 import type { Mode } from "./cloud/config";
 import type { RecapConfig } from "./recap";
@@ -74,7 +75,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let nextDs = datasets;
     if (i.fresh.length) {
       const ts = i.fresh.map((r) => r.ts);
-      const ds: Dataset = { id: crypto.randomUUID(), platform: i.platform, label: i.label, unit: i.unit, importedAt: at, files: i.files, count: i.fresh.length, firstTs: Math.min(...ts), lastTs: Math.max(...ts), source: i.source, schema: i.schema, aggregates: i.aggregates };
+      const ds: Dataset = { id: crypto.randomUUID(), platform: i.platform, label: i.label, unit: i.unit, importedAt: at, files: i.files, count: i.fresh.length, firstTs: extent(ts)[0], lastTs: extent(ts)[1], source: i.source, schema: i.schema, aggregates: i.aggregates };
       await write(`rec:${ds.id}`, i.fresh);
       nextDs = [ds, ...datasets];
       await write("datasets", nextDs);

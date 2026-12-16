@@ -1,12 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { dedupe, ImportError } from "@/lib/files";
 import type { Quality } from "@/lib/diagnostics";
 import { cancelImports, CANCELLED, importInWorker } from "@/lib/work";
 import { diagnose } from "@/lib/importDiag";
 import type { JobOutput } from "@/lib/importJob";
-import { fmtDay, fmtNumber, fmtShort } from "@/lib/format";
+import { extent, fmtDay, fmtNumber, fmtShort } from "@/lib/format";
 import { csvColumns, detectDateFormat, parseCustom, parseDate, suggestMapping, type DateFormat } from "@/lib/parsers/custom";
 import { loadPreset, savePreset } from "@/lib/presets";
 import { fetchGithubEvents } from "@/lib/parsers/github";
@@ -106,8 +106,12 @@ export default function ImportPage() {
     } catch (e) { setError(e instanceof Error ? `Saving failed, nothing was changed: ${e.message}` : "Saving failed, nothing was changed."); } finally { setSaving(false); }
   };
 
-  const ts = pending?.fresh.map((r) => r.ts) ?? [];
-  const range = ts.length ? `${fmtDay(new Date(Math.min(...ts)).toISOString().slice(0, 10), { month: "short", day: "numeric", year: "numeric" })} – ${fmtDay(new Date(Math.max(...ts)).toISOString().slice(0, 10), { month: "short", day: "numeric", year: "numeric" })}` : "";
+  const diag = useMemo(() => (pending ? diagnose(pending.platform, pending.result, pending.fresh, pending.duplicates, pending.quality) : undefined), [pending]);
+  const range = useMemo(() => {
+    if (!pending?.fresh.length) return "";
+    const [lo, hi] = extent(pending.fresh.map((r) => r.ts)), f = (t: number) => fmtDay(new Date(t).toISOString().slice(0, 10), { month: "short", day: "numeric", year: "numeric" });
+    return `${f(lo)} – ${f(hi)}`;
+  }, [pending]);
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -200,8 +204,8 @@ export default function ImportPage() {
               <div key={k}><dt className="label">{k}</dt><dd className="mt-0.5 text-xl font-bold">{v}</dd></div>
             ))}
           </dl>
-          {(() => {
-            const d = diagnose(pending.platform, pending.result, pending.fresh, pending.duplicates, pending.quality);
+          {diag && (() => {
+            const d = diag;
             return (
               <div className="mt-4 grid gap-4 rounded-xl bg-raise p-4 text-sm sm:grid-cols-2" aria-label="Import diagnostics">
                 <div><p className="label">Detected</p><p><b>{pending.detected ? pending.label : "Manual mapping"}</b> · {d.processed.toLocaleString()} records read, {d.fresh.toLocaleString()} new, {d.duplicates.toLocaleString()} duplicate, {d.skipped.toLocaleString()} skipped</p>

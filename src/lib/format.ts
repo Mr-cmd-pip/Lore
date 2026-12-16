@@ -29,3 +29,10 @@ export const pct = (x: number) => `${Math.round(x * 100)}%`;
 export const fmtKm = (m: number) => `${nf.format(m >= 1e5 ? Math.round(m / 1000) : Math.round(m / 100) / 10)} km`;
 export const fmtMiles = (m: number) => `${nf.format(Math.round(m / 160.9344) / 10)} mi`;
 export const fmtMetres = (m: number) => `${nf.format(Math.round(m))} m`;
+
+/** Min and max of a number array of any size. `Math.min(...a)` throws RangeError (stack overflow) from roughly 120k elements, which record arrays easily exceed. */
+export function extent(a: ArrayLike<number>): [number, number] {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < a.length; i++) { const v = a[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+  return [lo, hi];
+}

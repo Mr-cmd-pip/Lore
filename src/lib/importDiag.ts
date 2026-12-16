@@ -1,4 +1,5 @@
 import type { Quality } from "./diagnostics";
+import { extent } from "./format";
 import type { ParseResult, PlatformId, Rec } from "./types";
 
 export interface ImportDiag {
@@ -23,7 +24,8 @@ export function diagnose(platform: PlatformId, result: ParseResult, fresh: Rec[]
   const all = result.records;
   const ts = all.map((r) => r.ts);
   const days = new Set(all.map((r) => day(r.ts)));
-  const coverage = ts.length ? { from: day(Math.min(...ts)), to: day(Math.max(...ts)), days: Math.round((Math.max(...ts) - Math.min(...ts)) / 864e5) + 1, activeDays: days.size } : undefined;
+  const [lo, hi] = extent(ts);
+  const coverage = ts.length ? { from: day(lo), to: day(hi), days: Math.round((hi - lo) / 864e5) + 1, activeDays: days.size } : undefined;
   const stats = ["Totals, busiest day, week and month", "Calendar heatmap and hour-of-day rhythm", "Streaks and milestones"];
   if (all.some((r) => r.entity)) stats.push("Top entries and rankings");
   if (platform === "strava") {

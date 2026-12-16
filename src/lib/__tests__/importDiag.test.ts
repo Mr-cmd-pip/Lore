@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { extent } from "../format";
 import { diagnose } from "../importDiag";
 import type { ParseResult, Rec } from "../types";
 
@@ -26,5 +27,16 @@ describe("diagnose", () => {
     expect(diagnose("strava", res(r), r, 0).warnings.join()).toMatch(/partial export/);
     expect(diagnose("strava", res(r), r, 0, { total: 10, valid: 5, validShare: 0.5, level: "poor", notes: [] }).warnings.join()).toMatch(/quality is poor: 50%/);
     expect(diagnose("strava", res([]), [], 0).coverage).toBeUndefined();
+  });
+});
+
+describe("large imports", () => {
+  it("extent and diagnose handle 1,000,000 records (Math.min(...a) throws RangeError at ~120k)", () => {
+    const n = 1_000_000, recs = Array.from({ length: n }, (_, i) => rec(1, { ts: Date.UTC(2024, 0, 1) + i * 60_000 }));
+    expect(() => Math.min(...recs.map((r) => r.ts))).toThrow(RangeError); // documents why the helper exists
+    expect(extent(recs.map((r) => r.ts))).toEqual([Date.UTC(2024, 0, 1), Date.UTC(2024, 0, 1) + (n - 1) * 60_000]);
+    const d = diagnose("strava", res(recs), recs, 0);
+    expect(d.processed).toBe(n);
+    expect(d.coverage?.from).toBe("2024-01-01");
   });
 });
