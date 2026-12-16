@@ -45,5 +45,6 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-grotesk)
   body * { visibility: hidden; }
   .print-sheet, .print-sheet * { visibility: visible; }
   .print-sheet { display: block; position: absolute; left: 0; top: 0; }
+  .print-sheet [data-noexport] { display: none; }
   .print-sheet * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

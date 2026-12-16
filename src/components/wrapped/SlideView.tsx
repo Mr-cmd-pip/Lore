@@ -3,7 +3,7 @@ import { motionValue, type MotionValue } from "motion/react";
 import type { ComponentType } from "react";
 import type { RecapConfig, Slide, SlideKind, SourceData } from "@/lib/recap";
 import { ChapterSlide } from "./chapters";
-import { LevelCtx, MorphBackdrop } from "./motion";
+import { FrameBoxCtx, LevelCtx, MorphBackdrop } from "./motion";
 import { ArchetypeSlide, CalendarSlide, DiscoverSlide, DistanceSlide, ElevationSlide, EvolutionSlide, HighlightsSlide, IntroSlide, MilestonesSlide, OverviewSlide, PeakSlide, type SlideProps, Stage, StreakSlide, SummaryCard, TopSlide, TotalSlide, TypesSlide } from "./slides";
 
 /**
@@ -11,9 +11,6 @@ import { ArchetypeSlide, CalendarSlide, DiscoverSlide, DistanceSlide, ElevationS
  * all go through `SlideBody`, so a given recap configuration produces the same slide everywhere.
  */
 const BODY = { total: TotalSlide, peak: PeakSlide, top: TopSlide, highlights: HighlightsSlide, streak: StreakSlide, discover: DiscoverSlide, evolution: EvolutionSlide, calendar: CalendarSlide, distance: DistanceSlide, elevation: ElevationSlide, types: TypesSlide, archetype: ArchetypeSlide, milestones: MilestonesSlide } as const;
-
-/** In wider frames the card's pattern fades out at its sides instead of ending in a hard edge. */
-const FEATHER = "linear-gradient(to right, transparent, #000 7%, #000 93%, transparent)";
 
 /** Snapshots sit at the end-of-slide state (pattern parallax progress = 1). */
 export const STILL: MotionValue<number> = motionValue(1);
@@ -37,17 +34,23 @@ export function SlideBody({ slide, live, cfg, period, kinds, progress, ratio = 9
  */
 export function ExportFrame({ cfg, live, slides, index, period, kinds, w, h, backdrop = true, transparent = false }: Omit<BodyArgs, "slide" | "progress"> & { slides: Slide[]; index: number; w: number; h: number; backdrop?: boolean; transparent?: boolean }) {
   const slide = slides[index];
-  const cardW = Math.min(w, Math.round((h * 9) / 16));
+  const portrait = Math.abs(w / h - 9 / 16) < 0.02;
   return (
     <LevelCtx.Provider value="off">
       <Stage cfg={cfg} style={{ width: w, height: h, ...(transparent ? { background: "transparent" } : {}) }}>
         {backdrop && !transparent && <MorphBackdrop index={index} />}
         {slide.kind === "summary" ? (
           <SlideBody slide={slide} live={live} cfg={cfg} period={period} kinds={kinds} progress={STILL} ratio={w / h} animated={false} />
-        ) : (
-          <div className="absolute top-0 overflow-hidden" style={{ left: (w - cardW) / 2, width: cardW, height: h, containerType: "size", ...(w > cardW + 2 ? { maskImage: FEATHER, WebkitMaskImage: FEATHER } : {}) }}>
+        ) : portrait ? (
+          <div className="absolute inset-0" style={{ containerType: "size" }}>
             <SlideBody slide={slide} live={live} cfg={cfg} period={period} kinds={kinds} progress={STILL} />
           </div>
+        ) : (
+          <FrameBoxCtx.Provider value={{ w, h }}>
+            <div className="absolute inset-0" style={{ containerType: "size" }}>
+              <SlideBody slide={slide} live={live} cfg={cfg} period={period} kinds={kinds} progress={STILL} />
+            </div>
+          </FrameBoxCtx.Provider>
         )}
       </Stage>
     </LevelCtx.Provider>

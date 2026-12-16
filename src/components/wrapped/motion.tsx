@@ -7,6 +7,8 @@ import { fmtNumber } from "@/lib/format";
 import { backdropBlobs, BACKDROP_ALPHA } from "@/lib/backdrop";
 
 /** full = everything; calm = shorter, no parallax/loops; off = no movement (also forced by prefers-reduced-motion). */
+/** Set by ExportFrame for non-9:16 exports: the frame's pixel size. Slides compose natively from it (see Frame). Null in the viewer and in 9:16. */
+export const FrameBoxCtx = createContext<{ w: number; h: number } | null>(null);
 export const LevelCtx = createContext<Intensity>("full");
 export const useLevel = () => useContext(LevelCtx);
 const EASE = [0.16, 1, 0.3, 1] as const;

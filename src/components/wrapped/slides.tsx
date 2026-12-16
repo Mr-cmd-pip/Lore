@@ -1,14 +1,15 @@
 "use client";
 import { arc, area, curveMonotoneX, line } from "d3";
 import { motion, type MotionValue } from "motion/react";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Children, isValidElement, useContext, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ARCHETYPE_RULES } from "@/lib/analytics";
 import { fmtDay, fmtKm, fmtMetres, fmtMiles, fmtMonth, fmtNumber, fmtShort, pct, statNumber } from "@/lib/format";
 import { highlights } from "@/lib/highlights";
 import { PALETTES, type RecapConfig, type SlideKind, type SourceData } from "@/lib/recap";
 import { PLATFORMS } from "@/lib/platforms";
+import type { PlatformId } from "@/lib/types";
 import { hasMotif, Motif } from "./motifs";
-import { Counter, MorphShape, Pattern, Rise, useLevel, useTr, Words, type Variant } from "./motion";
+import { Counter, FrameBoxCtx, MorphShape, Pattern, Rise, useLevel, useTr, Words, type Variant } from "./motion";
 
 export function Stage({ cfg, children, className = "", style }: { cfg: RecapConfig; children: ReactNode; className?: string; style?: CSSProperties }) {
   const p = PALETTES[cfg.palette];
@@ -40,15 +41,79 @@ const PATTERN: Record<string, Variant> = {
 /** Content-heavy slides get a quiet backdrop so type always wins. */
 const STRENGTH: Record<string, number> = { intro: 1, total: 0.4, archetype: 0.55 };
 
-export function Frame({ kind, seed, cfg, progress, children, pattern, motif }: { kind: string; seed: string; cfg: RecapConfig; progress: MotionValue<number>; children: ReactNode; pattern?: Variant; /** platform whose signature composition replaces the generic pattern (auto pattern only) */ motif?: string }) {
+export function Frame({ kind, seed, cfg, progress, children, pattern, motif }: { kind: string; seed: string; cfg: RecapConfig; progress: MotionValue<number>; children: ReactNode; pattern?: Variant; /** platform whose signature composition replaces the generic pattern */ motif?: PlatformId }) {
+  const box = useContext(FrameBoxCtx);
+  const art = cfg.pattern !== "none" && (
+    <div className="absolute inset-0" style={{ opacity: STRENGTH[kind] ?? 0.28 }}>
+      {cfg.pattern === "auto" && motif && hasMotif(motif) ? <Motif platform={motif} seed={seed} progress={progress} /> : <Pattern variant={cfg.pattern === "auto" ? pattern ?? PATTERN[kind] ?? "rings" : (cfg.pattern as Variant)} seed={seed} progress={progress} />}
+    </div>
+  );
+  if (!box) {
+    return (
+      <div className="absolute inset-0">
+        {art}
+        <div className="relative z-10 flex size-full flex-col p-[8cqw] pt-[18cqw] text-[var(--rw-fg)]">{children}</div>
+      </div>
+    );
+  }
+  return <NativeFrame kind={kind} box={box} art={art}>{children}</NativeFrame>;
+}
+
+/** Leading kicker/label/title elements that form a slide's header, or null if the slide doesn't start with one. */
+function splitHead(children: ReactNode): { head: ReactNode[]; body: ReactNode[] } | null {
+  const kids = Children.toArray(children);
+  let n = 0, title = false;
+  while (n < 3 && n < kids.length) {
+    const c = kids[n];
+    if (!isValidElement(c)) break;
+    if (c.type === Words) { n++; title = true; break; }
+    if (c.type === Kicker || c.type === Rise) { n++; continue; }
+    break;
+  }
+  return n >= 2 || title ? { head: kids.slice(0, n), body: kids.slice(n) } : null;
+}
+
+/** Height ÷ width of each slide body once its header is removed (how tall the content really is at its design width). Tuned by qa/ratios.mjs; unknown kinds use 1.45. */
+const BODY_ASPECT: Record<string, number> = { top: 0.95, highlights: 1.2, streak: 1.0, peak: 1.0, discover: 1.3, evolution: 0.95, calendar: 0.75, milestones: 1.0, distance: 1.0, elevation: 1.0, types: 1.0, chapter: 1.4, overview: 1.2 };
+
+/**
+ * Native composition for 1:1, 4:5 and 16:9. Art runs full-bleed. A slide with a header gets it set large beside (1:1, 16:9) or above (4:5)
+ * its content, and the content is laid out as a column sized to the frame's height; both panes size their type from their own width
+ * (container units), so nothing is stretched. Slides without a header keep one content column over the full-bleed art.
+ */
+function NativeFrame({ kind, box, art, children }: { kind: string; box: { w: number; h: number }; art: ReactNode; children: ReactNode }) {
+  const { w, h } = box;
+  const sp = splitHead(children);
+  const text = "text-[var(--rw-fg)]";
+  if (!sp) {
+    const cardW = Math.min(w * 0.92, (h * 9) / 16);
+    return (
+      <div className="absolute inset-0">
+        {art}
+        <div className={`absolute top-0 z-10 ${text}`} style={{ left: (w - cardW) / 2, width: cardW, height: h, containerType: "size" }}>
+          <div className="flex size-full flex-col p-[8cqw] pt-[18cqw]">{children}</div>
+        </div>
+      </div>
+    );
+  }
+  const aspect = BODY_ASPECT[kind] ?? 1.45, side = w / h >= 1.5, pad = w * 0.06;
+  const headW = side ? w * 0.36 : w - 2 * pad;
+  const bodyW = side ? Math.min(w - 2 * pad - headW - w * 0.04, (h * 0.9) / aspect) : Math.min(headW, (h - 2 * h * 0.06 - headW * (sp.head.length === 1 ? 0.12 : sp.head.length === 2 ? 0.25 : 0.4) - h * 0.03) / aspect);
+  const bodyBox = <div className="flex flex-col" style={{ width: bodyW, height: bodyW * aspect, containerType: "size", padding: `${bodyW * 0.02}px` }}>{sp.body}</div>;
   return (
     <div className="absolute inset-0">
-      {cfg.pattern !== "none" && (
-        <div className="absolute inset-0" style={{ opacity: STRENGTH[kind] ?? 0.28 }}>
-          {cfg.pattern === "auto" && motif && hasMotif(motif) ? <Motif platform={motif} seed={seed} progress={progress} /> : <Pattern variant={cfg.pattern === "auto" ? pattern ?? PATTERN[kind] ?? "rings" : (cfg.pattern as Variant)} seed={seed} progress={progress} />}
+      {art}
+      {side ? (
+        <div className={`absolute inset-0 z-10 flex items-center justify-between ${text}`} style={{ padding: `0 ${pad}px` }}>
+          <div style={{ width: headW, containerType: "inline-size" }}>{sp.head}</div>
+          {bodyBox}
+        </div>
+      ) : (
+        <div className={`absolute inset-0 z-10 flex flex-col items-center ${text}`} style={{ padding: `${h * 0.06}px ${pad}px` }}>
+          <div style={{ width: headW, containerType: "inline-size" }}>{sp.head}</div>
+          <div className="mt-auto">{bodyBox}</div>
         </div>
       )}
-      <div className="relative z-10 flex size-full flex-col p-[8cqw] pt-[18cqw] text-[var(--rw-fg)]">{children}</div>
     </div>
   );
 }
@@ -293,7 +358,7 @@ export function ArchetypeSlide({ s, cfg, period, progress }: SlideProps) {
       <Rise delay={0.2} className="mt-[6cqw] text-[4.6cqw] font-semibold">Your archetype</Rise>
       <Words className="display block text-[16cqw]" text={a.name} delay={0.3} />
       <Rise delay={0.9} className="mt-[3cqw] text-[4.2cqw] leading-snug">{a.why}</Rise>
-      <details data-ui className="mt-auto text-[3cqw] opacity-85">
+      <details data-ui data-noexport className="mt-auto text-[3cqw] opacity-85">
         <summary className="cursor-pointer font-semibold">How archetypes are decided</summary>
         <ol className="mt-[1.5cqw] list-decimal pl-[5cqw]">{ARCHETYPE_RULES.map((r) => <li key={r.id} style={{ fontWeight: r.id === a.id ? 800 : 400 }}>{r.name}: {r.rule}</li>)}</ol>
       </details>
@@ -464,7 +529,7 @@ export function OverviewSlide({ all, cfg, progress }: Omit<SlideProps, "s" | "pe
 
 export function SummaryCard({ sources, period, kinds, ratio, animated = true, inset = false }: { sources: SourceData[]; cfg: RecapConfig; period: string; kinds: Set<SlideKind>; ratio: number; animated?: boolean; inset?: boolean }) {
   const live = sources.filter((s) => !s.stats.empty);
-  const cols = ratio >= 1 ? Math.max(1, live.length) : live.length >= 3 ? 2 : 1;
+  const cols = ratio >= 1.5 ? Math.max(1, live.length) : live.length >= 3 ? 2 : ratio >= 1 ? Math.max(1, live.length) : 1; // square frames wrap 3+ sources into two columns; only true landscape gets one column each
   const width = ratio < 1 ? 86 : ratio * 100 - 14;
   const avail = (width - 4 * (cols - 1)) / cols;
   const demo = live.some((s) => s.demo);

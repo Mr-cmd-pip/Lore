@@ -611,3 +611,34 @@ test("import cancel: held worker is terminated, nothing persists, existing data 
   await expect(page.getByRole("heading", { name: /Spotify detected/ })).toBeVisible();
   await expect(page.getByText("New records").locator("..")).toContainText("60");
 });
+
+test("native export layouts: every slide in every ratio keeps its text inside the frame and unoverlapped", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.goto("/wrapped/demo?sources=demo:spotify,demo:netflix,demo:strava,demo:github&all=1");
+  const total = Number(await page.getByRole("progressbar").first().getAttribute("aria-valuemax"));
+  for (let i = 1; i < total; i++) await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "Export…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Export" });
+  const problems: string[] = [];
+  for (const ratio of ["16:9", "1:1", "4:5", "9:16"]) {
+    await dlg.getByLabel("Aspect ratio").selectOption(ratio);
+    for (let n = 1; n <= total; n++) {
+      await dlg.getByRole("button", { name: "Summary" }).click();
+      await dlg.getByRole("checkbox", { name: new RegExp(`^${n}\\.`) }).check();
+      if (n !== total) await dlg.getByRole("checkbox", { name: new RegExp(`^${total}\\.`) }).uncheck();
+      const bad = await page.locator("[data-export-frame]").evaluate((frame) => {
+        const f = frame.getBoundingClientRect(), out: string[] = [];
+        const leaves = [...frame.querySelectorAll<HTMLElement>("*")].filter((e) => e.childElementCount === 0 && (e.textContent ?? "").trim() && !e.closest("[aria-hidden='true'], [data-noexport]") && getComputedStyle(e).visibility !== "hidden");
+        const rects = leaves.map((e) => ({ t: (e.textContent ?? "").trim().slice(0, 24), r: e.getBoundingClientRect() }));
+        for (const { t, r } of rects) if (r.width && (r.left < f.left - 1 || r.right > f.right + 1 || r.top < f.top - 1 || r.bottom > f.bottom + 1)) out.push(`outside: "${t}"`);
+        for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+          const a = rects[i].r, b = rects[j].r, ox = Math.min(a.right, b.right) - Math.max(a.left, b.left), oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          if (ox > 2 && oy > Math.min(a.height, b.height) * 0.35) out.push(`overlap: "${rects[i].t}" / "${rects[j].t}"`);
+        }
+        return out;
+      });
+      for (const b of bad) problems.push(`${ratio} slide ${n}: ${b}`);
+    }
+  }
+  expect(problems, problems.join("\n")).toEqual([]);
+});

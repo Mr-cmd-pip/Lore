@@ -70,7 +70,7 @@ export function ExportStudio({ cfg, slides, live, period, kinds, startIndex, onC
     await wait(650); // let fonts and layout settle for this slide
     await document.fonts.ready;
     if (!node.current) throw new Error("render surface missing");
-    return toCanvas(node.current, { width: L.w, height: L.h, pixelRatio, cacheBust: true });
+    return toCanvas(node.current, { width: L.w, height: L.h, pixelRatio, cacheBust: true, filter: (n) => !(n instanceof HTMLElement && n.hasAttribute("data-noexport")) });
   }
 
   async function runImage() {
@@ -179,7 +179,7 @@ export function ExportStudio({ cfg, slides, live, period, kinds, startIndex, onC
         <div className="mt-4 grid gap-5 md:grid-cols-[250px_1fr]">
           <div>
             <div className="overflow-hidden rounded-lg border border-white/15" style={{ width: PW, height: (PW * L.h) / L.w }} role="img" aria-label={`Preview of ${cur === undefined ? "nothing" : slideLabel(slides[cur], multi)}`}>
-              {cur !== undefined && <div style={{ width: L.w, height: L.h, transform: `scale(${PW / L.w})`, transformOrigin: "top left" }}>{frame(cur)}</div>}
+              {cur !== undefined && <div data-export-frame style={{ width: L.w, height: L.h, transform: `scale(${PW / L.w})`, transformOrigin: "top left" }}>{frame(cur)}</div>}
             </div>
             <div className="mt-2 flex items-center justify-between text-[#b9b5ab]">
               <button className="rounded border border-current px-2 py-1 disabled:opacity-40" disabled={pv <= 0} onClick={() => setPv(pv - 1)} aria-label="Previous preview">‹</button>
