@@ -3,7 +3,7 @@ import { arc, area, curveMonotoneX, line } from "d3";
 import { motion, type MotionValue } from "motion/react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { ARCHETYPE_RULES } from "@/lib/analytics";
-import { fmtDay, fmtMonth, fmtNumber, fmtShort, statNumber } from "@/lib/format";
+import { fmtDay, fmtKm, fmtMetres, fmtMiles, fmtMonth, fmtNumber, fmtShort, pct, statNumber } from "@/lib/format";
 import { highlights } from "@/lib/highlights";
 import { PALETTES, type RecapConfig, type SlideKind, type SourceData } from "@/lib/recap";
 import { PLATFORMS } from "@/lib/platforms";
@@ -33,7 +33,8 @@ const INTRO: Record<string, { line: string; pattern: Variant }> = {
   letterboxd: { line: "A year in frames.", pattern: "arcs" },
   strava: { line: "Every minute you moved.", pattern: "arcs" },
 };
-const PATTERN: Record<string, Variant> = { intro: "rings", total: "stripes", peak: "arcs", top: "blocks", streak: "arcs", discover: "rings", evolution: "stripes", archetype: "rings", milestones: "blocks", overview: "blocks" };
+const PATTERN: Record<string, Variant> = {
+  distance: "arcs", elevation: "stripes", types: "blocks", intro: "rings", total: "stripes", peak: "arcs", top: "blocks", streak: "arcs", discover: "rings", evolution: "stripes", archetype: "rings", milestones: "blocks", overview: "blocks" };
 
 /** Content-heavy slides get a quiet backdrop so type always wins. */
 const STRENGTH: Record<string, number> = { intro: 1, total: 0.4, archetype: 0.55 };
@@ -176,21 +177,24 @@ export function TopSlide({ s, cfg, period, progress }: SlideProps) {
 
 export function HighlightsSlide({ s, cfg, period, progress }: SlideProps) {
   const secs = highlights(s);
+  // estimated height in cqw at full size; shrink the type when a platform has many sections so nothing leaves the slide
+  const need = secs.reduce((a, sec) => a + 5 + sec.rows.length * 10.5 + (sec.note ? 6 : 0) + 5.5, 0);
+  const k = Math.min(1, 118 / need);
   return (
     <Frame kind="highlights" seed={s.key + "h"} cfg={cfg} progress={progress}>
       <Kicker s={s} period={period} />
       <Words className="display mt-[6cqw] block text-[12cqw]" text="The details" delay={0.1} />
-      <div className="mt-[7cqw] flex flex-col gap-[5.5cqw]">
+      <div className="mt-[7cqw] flex flex-col" style={{ gap: `${5.5 * k}cqw` }}>
         {secs.map((sec, i) => (
           <Rise key={sec.title} delay={0.4 + i * 0.18}>
-            <div className="text-[3.4cqw] font-semibold uppercase tracking-widest opacity-70">{sec.title}</div>
+            <div className="font-semibold uppercase tracking-widest opacity-70" style={{ fontSize: `${Math.max(3.2, 3.4 * k)}cqw` }}>{sec.title}</div>
             {sec.rows.map((r) => (
               <div key={r.k} className="mt-[1cqw] flex items-baseline justify-between gap-[3cqw] border-b border-current/20 pb-[1cqw]">
-                <span className="min-w-0 truncate text-[5cqw] font-bold">{r.k}</span>
-                <span className="shrink-0 text-[4.2cqw]" style={{ color: "var(--rw-a)" }}>{r.v}</span>
+                <span className="min-w-0 truncate font-bold" style={{ fontSize: `${Math.max(3.8, 5 * k)}cqw` }}>{r.k}</span>
+                <span className="shrink-0" style={{ color: "var(--rw-a)", fontSize: `${Math.max(3.4, 4.2 * k)}cqw` }}>{r.v}</span>
               </div>
             ))}
-            {sec.note && <div className="mt-[1.2cqw] text-[3.4cqw] leading-snug opacity-75">{sec.note}</div>}
+            {sec.note && <div className="mt-[1.2cqw] leading-snug opacity-75" style={{ fontSize: `${Math.max(3.2, 3.4 * k)}cqw` }}>{sec.note}</div>}
           </Rise>
         ))}
       </div>
@@ -287,6 +291,85 @@ export function ArchetypeSlide({ s, cfg, period, progress }: SlideProps) {
         <summary className="cursor-pointer font-semibold">How archetypes are decided</summary>
         <ol className="mt-[1.5cqw] list-decimal pl-[5cqw]">{ARCHETYPE_RULES.map((r) => <li key={r.id} style={{ fontWeight: r.id === a.id ? 800 : 400 }}>{r.name}: {r.rule}</li>)}</ol>
       </details>
+    </Frame>
+  );
+}
+
+const EVEREST = 8849; // metres above sea level
+
+export function DistanceSlide({ s, cfg, period, progress }: SlideProps) {
+  const x = s.stats.extras.strava!, d = x.distance!;
+  const types = x.byType.filter((t) => t.distM).sort((a, b) => b.distM! - a.distM!);
+  const top = types[0]?.distM ?? 1;
+  const partial = d.n < x.activities;
+  return (
+    <Frame kind="distance" seed={s.key + "d"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <Words className="display mt-[6cqw] block text-[12cqw]" text="How far you went" delay={0.1} />
+      <div className="mt-[10cqw] flex items-baseline gap-[2cqw]"><Counter value={Math.round(d.totalM / 100) / 10} format={(n) => fmtNumber(n)} className="display text-[22cqw]" style={{ color: "var(--rw-a)" }} /><span className="text-[7cqw] font-bold">km</span></div>
+      <Rise delay={0.9} className="text-[4cqw] opacity-80">{fmtMiles(d.totalM)} · average {fmtKm(d.avgM)} per activity</Rise>
+      <ol className="mt-[8cqw] flex flex-col gap-[4cqw]">
+        {types.slice(0, 4).map((t, i) => (
+          <li key={t.type}>
+            <div className="flex items-baseline justify-between gap-[3cqw]"><span className="truncate text-[5cqw] font-bold">{t.type}</span><span className="shrink-0 text-[3.8cqw]">{fmtKm(t.distM!)}{t.speed ? ` · ${(t.speed.mps * 3.6).toFixed(1)} km/h` : ""}</span></div>
+            <motion.div className="mt-[1cqw] h-[1.6cqw] origin-left rounded-full" style={{ background: i ? "var(--rw-b)" : "var(--rw-a)" }} initial={{ scaleX: 0 }} animate={{ scaleX: t.distM! / top }} transition={{ delay: 0.7 + i * 0.12, duration: 0.9 }} />
+          </li>
+        ))}
+      </ol>
+      <Rise delay={1.4} className="mt-auto text-[3.6cqw] leading-snug opacity-85">
+        Longest: {fmtKm(d.longest.m)} ({d.longest.type}, {fmtDay(d.longest.day, { month: "short", day: "numeric" })}).{partial ? ` Distance is recorded for ${fmtNumber(d.n)} of ${fmtNumber(x.activities)} activities; totals cover those only.` : ""} Speeds use moving time and are per activity type.
+      </Rise>
+    </Frame>
+  );
+}
+
+export function ElevationSlide({ s, cfg, period, progress }: SlideProps) {
+  const x = s.stats.extras.strava!, e = x.elevation!;
+  const m = e.monthly, max = Math.max(...m.map((q) => q.m), 1);
+  const X = (i: number) => 2 + (96 * i) / Math.max(1, m.length - 1);
+  const pts = m.map((q, i) => [X(i), 54 - (q.m / max) * 46] as [number, number]);
+  const ridge = (k: number) => area<[number, number]>().x((q) => q[0]).y0(56).y1((q) => 56 - (56 - q[1]) * k)(pts) ?? "";
+  const partial = e.n < x.activities;
+  return (
+    <Frame kind="elevation" seed={s.key + "v"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <Words className="display mt-[6cqw] block text-[12cqw]" text="How high you climbed" delay={0.1} />
+      <div className="mt-[10cqw] flex items-baseline gap-[2cqw]"><Counter value={Math.round(e.totalM)} className="display text-[20cqw]" style={{ color: "var(--rw-a)" }} /><span className="text-[7cqw] font-bold">m</span></div>
+      <Rise delay={0.9} className="text-[4cqw] opacity-80">of elevation gain, about {(e.totalM / EVEREST).toFixed(1)}× the height of Everest above sea level.</Rise>
+      {pts.length > 1 && (
+        <svg viewBox="0 0 100 58" className="mt-[8cqw] w-full" role="img" aria-label="Elevation gain by month">
+          <motion.path d={ridge(0.6)} fill="var(--rw-b)" initial={{ opacity: 0 }} animate={{ opacity: 0.45 }} transition={{ delay: 0.5, duration: 0.8 }} />
+          <motion.path d={ridge(1)} fill="var(--rw-a)" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 0.85, y: 0 }} transition={{ delay: 0.8, duration: 0.9 }} />
+        </svg>
+      )}
+      <Rise delay={1.5} className="mt-auto text-[3.6cqw] leading-snug opacity-85">
+        Biggest climb: {fmtMetres(e.best.m)} ({e.best.type}, {fmtDay(e.best.day, { month: "short", day: "numeric" })}).{partial ? ` Elevation is recorded for ${fmtNumber(e.n)} of ${fmtNumber(x.activities)} activities.` : ""}
+      </Rise>
+    </Frame>
+  );
+}
+
+export function TypesSlide({ s, cfg, period, progress }: SlideProps) {
+  const x = s.stats.extras.strava!;
+  const total = x.byType.reduce((a, t) => a + t.ms, 0) || 1;
+  const COL = ["var(--rw-a)", "var(--rw-b)", "var(--rw-c)", "var(--rw-fg)"];
+  return (
+    <Frame kind="types" seed={s.key + "y"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <Words className="display mt-[6cqw] block text-[12cqw]" text="Your mix" delay={0.1} />
+      <div className="mt-[8cqw] flex h-[9cqw] w-full overflow-hidden rounded-full" role="img" aria-label="Share of time by activity type">
+        {x.byType.slice(0, 4).map((t, i) => <motion.div key={t.type} style={{ background: COL[i], flexGrow: t.ms }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 + i * 0.15 }} />)}
+      </div>
+      <ol className="mt-[8cqw] flex flex-col gap-[3.5cqw]">
+        {x.byType.slice(0, 4).map((t, i) => (
+          <motion.li key={t.type} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + i * 0.12 }} className="flex items-center gap-[3cqw]">
+            <span className="size-[3.6cqw] shrink-0 rounded-full" style={{ background: COL[i] }} />
+            <span className="min-w-0 flex-1 truncate text-[5.4cqw] font-bold">{t.type}</span>
+            <span className="shrink-0 text-[3.8cqw]">{pct(t.ms / total)} · {fmtNumber(t.count)}×</span>
+          </motion.li>
+        ))}
+      </ol>
+      <Rise delay={1.3} className="mt-auto text-[3.6cqw] leading-snug opacity-85">Shares are of time ({fmtShort(total, s.unit)} in total). {x.byType.length > 4 ? `${x.byType.length - 4} smaller types not shown.` : ""}</Rise>
     </Frame>
   );
 }

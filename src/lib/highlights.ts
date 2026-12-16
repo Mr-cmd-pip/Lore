@@ -1,4 +1,4 @@
-import { fmtDay, fmtMonth, fmtNumber, fmtShort, pct } from "./format";
+import { fmtDay, fmtKm, fmtMetres, fmtMiles, fmtMonth, fmtNumber, fmtShort, pct } from "./format";
 import type { SourceData } from "./recap";
 
 export interface Section { title: string; rows: { k: string; v: string }[]; note?: string }
@@ -50,7 +50,10 @@ export function highlights(s: SourceData): Section[] {
       if (st.peakMonth) out.push({ title: "Busiest month", rows: [{ k: fmtMonth(st.peakMonth.month), v: fmtShort(st.peakMonth.value, u) }] });
     } else if (s.platform === "strava") {
       out.push({ title: "Activity types", rows: top.slice(0, 3).map((t) => ({ k: t.name, v: fmtShort(t.value, u) })) });
-      out.push({ title: "Sessions", rows: [{ k: "Average session", v: fmtShort(st.total / st.events, u) }, ...(x.longest ? [{ k: "Longest session", v: `${fmtShort(x.longest.value, u)} · ${fmtDay(x.longest.day, { month: "short", day: "numeric" })}` }] : [])], note: "Time only; this build doesn't read distance or elevation." });
+      const sx = x.strava;
+      out.push({ title: "Sessions", rows: [{ k: "Average session", v: fmtShort(st.total / st.events, u) }, ...(x.longest ? [{ k: "Longest session", v: `${fmtShort(x.longest.value, u)} · ${fmtDay(x.longest.day, { month: "short", day: "numeric" })}` }] : []), ...(sx && sx.elapsedN === sx.activities ? [{ k: "Elapsed time (incl. stops)", v: fmtShort(sx.elapsedMs, u) }] : [])], note: sx?.distance || sx?.elevation ? undefined : "Time only: this export gave no distance or elevation with a stated unit." });
+      if (sx?.distance) out.push({ title: "Distance", rows: [{ k: "Total", v: `${fmtKm(sx.distance.totalM)} (${fmtMiles(sx.distance.totalM)})` }, { k: "Average per activity", v: fmtKm(sx.distance.avgM) }, { k: "Longest", v: `${fmtKm(sx.distance.longest.m)} · ${sx.distance.longest.type}` }], note: sx.distance.n < sx.activities ? `Recorded for ${fmtNumber(sx.distance.n)} of ${fmtNumber(sx.activities)} activities.` : undefined });
+      if (sx?.elevation) out.push({ title: "Elevation", rows: [{ k: "Total gain", v: fmtMetres(sx.elevation.totalM) }, { k: "Biggest climb", v: `${fmtMetres(sx.elevation.best.m)} · ${sx.elevation.best.type}` }] });
     }
   }
   return out;

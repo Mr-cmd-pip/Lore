@@ -6,7 +6,7 @@ import { hasHighlights } from "./highlights";
 import { PLATFORMS } from "./platforms";
 import type { PlatformId, Rec, UnitSpec } from "./types";
 
-export type SlideKind = "total" | "peak" | "top" | "highlights" | "streak" | "discover" | "evolution" | "calendar" | "archetype" | "milestones";
+export type SlideKind = "total" | "peak" | "top" | "highlights" | "streak" | "discover" | "evolution" | "distance" | "elevation" | "types" | "calendar" | "archetype" | "milestones";
 export const KINDS: { id: SlideKind; label: string; reveals: string }[] = [
   { id: "total", label: "Total activity", reveals: "your overall total for the period" },
   { id: "peak", label: "Peak day, week & month", reveals: "the dates you were most active" },
@@ -15,6 +15,9 @@ export const KINDS: { id: SlideKind; label: string; reveals: string }[] = [
   { id: "streak", label: "Longest streak", reveals: "your longest run of consecutive active days" },
   { id: "discover", label: "Patterns", reveals: "your busiest hours and weekdays" },
   { id: "evolution", label: "Evolution", reveals: "your month-by-month activity" },
+  { id: "distance", label: "Distance (Strava)", reveals: "total distance and per-activity-type distance, when the export states its unit" },
+  { id: "elevation", label: "Elevation (Strava)", reveals: "total elevation gain and your biggest climb" },
+  { id: "types", label: "Activity mix (Strava)", reveals: "how your time splits between activity types" },
   { id: "calendar", label: "Calendar heatmap", reveals: "which days of the last year you were active, and how much" },
   { id: "archetype", label: "Archetype", reveals: "the archetype label and the rule behind it" },
   { id: "milestones", label: "Milestones", reveals: "dates you crossed activity thresholds" },
@@ -116,6 +119,10 @@ export function buildSlides(cfg: RecapConfig, sources: SourceData[]): Slide[] {
   if (live.length > 1) out.push({ id: "overview", kind: "overview" });
   for (const s of live) for (const k of kinds) {
     if (k === "highlights" && !hasHighlights(s)) continue;
+    const sx = s.stats.extras.strava;
+    if (k === "distance" && !sx?.distance) continue; // Strava only, and only with a proven distance unit
+    if (k === "elevation" && !sx?.elevation) continue;
+    if (k === "types" && !(sx && sx.byType.length >= 2)) continue;
     if (k === "calendar" && s.stats.extras.daily.length < 3) continue; // too sparse to draw
     if (k === "milestones" && s.stats.milestones.length < 2) continue; // nothing beyond "first activity" to show
     out.push({ id: `${s.key}:${k}`, kind: k, source: s.key });

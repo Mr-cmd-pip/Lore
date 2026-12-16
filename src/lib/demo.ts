@@ -61,8 +61,15 @@ export function demoRecords(platform: Exclude<PlatformId, "custom">, now = Date.
       const ts = start + d * 864e5 + hour * 36e5 + Math.floor(r() * 36e5);
       const entity = pick(r, [...s.entities]);
       const item = pick(r, [...s.items], 1.3);
-      out.push({ platform, ts, kind: platform === "github" ? GH_KIND[item] : s.kind, entity, item, value: DURATION[platform] ? Math.floor((DURATION[platform]![0] + r() * (DURATION[platform]![1] - DURATION[platform]![0])) * 1000) : 1,
-        ...(platform === "spotify" ? { album: pick(r, [...SPEC.spotify.albums], 1.2), skipped: r() < 0.18 } : {}) });
+      const rec: Rec = { platform, ts, kind: platform === "github" ? GH_KIND[item] : s.kind, entity, item, value: DURATION[platform] ? Math.floor((DURATION[platform]![0] + r() * (DURATION[platform]![1] - DURATION[platform]![0])) * 1000) : 1,
+        ...(platform === "spotify" ? { album: pick(r, [...SPEC.spotify.albums], 1.2), skipped: r() < 0.18 } : {}) };
+      if (platform === "strava") { // demo speed (km/h) and climb (m/km) per type
+        const [kmh, climb] = ({ Run: [10, 8], Ride: [24, 12], Walk: [5, 5], Swim: [2.5, 0] } as Record<string, [number, number]>)[entity];
+        rec.mv = true; rec.elapsed = Math.round(rec.value * 1.08);
+        rec.dist = Math.round((rec.value / 36e5) * kmh * (0.85 + r() * 0.3) * 1000);
+        rec.elev = Math.round((rec.dist / 1000) * climb * (0.5 + r()));
+      }
+      out.push(rec);
     }
   }
   return out;

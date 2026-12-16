@@ -6,10 +6,10 @@ import { downloadPng, FORMATS, type FormatId } from "./export";
 import { VideoExport } from "./VideoExport";
 import { MorphBackdrop } from "./motion";
 import { LevelCtx } from "./motion";
-import { ArchetypeSlide, CalendarSlide, DiscoverSlide, EvolutionSlide, HighlightsSlide, IntroSlide, MilestonesSlide, OverviewSlide, PeakSlide, SlideProps, Stage, StreakSlide, SummaryCard, TopSlide, TotalSlide } from "./slides";
+import { ArchetypeSlide, CalendarSlide, DiscoverSlide, DistanceSlide, ElevationSlide, TypesSlide, EvolutionSlide, HighlightsSlide, IntroSlide, MilestonesSlide, OverviewSlide, PeakSlide, SlideProps, Stage, StreakSlide, SummaryCard, TopSlide, TotalSlide } from "./slides";
 
 const DURATION = 7;
-const BODY = { total: TotalSlide, peak: PeakSlide, top: TopSlide, highlights: HighlightsSlide, streak: StreakSlide, discover: DiscoverSlide, evolution: EvolutionSlide, calendar: CalendarSlide, archetype: ArchetypeSlide, milestones: MilestonesSlide } as const;
+const BODY = { total: TotalSlide, peak: PeakSlide, top: TopSlide, highlights: HighlightsSlide, streak: StreakSlide, discover: DiscoverSlide, evolution: EvolutionSlide, calendar: CalendarSlide, distance: DistanceSlide, elevation: ElevationSlide, types: TypesSlide, archetype: ArchetypeSlide, milestones: MilestonesSlide } as const;
 
 const slideVariants = {
   enter: (c: { axis: "x" | "y"; sign: number; level: string }) => (c.level === "off" ? { opacity: 0 } : { opacity: 0, [c.axis]: `${c.sign * 100}%` }),

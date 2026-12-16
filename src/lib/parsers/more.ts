@@ -149,25 +149,64 @@ export function stravaDate(s: string): number {
   return parseTs(s);
 }
 
+type Rows = Record<string, string>[];
+const num = (v: string | undefined) => (v === undefined || v.trim() === "" ? NaN : Number(v.replace(/,/g, "")));
+
+/**
+ * Strava's activities.csv has two "Distance" columns whose units are not stated in the header (community docs: the first is in the
+ * profile's km/mi, the later one in metres). A distance is only used when its unit is stated in a header suffix or can be proven
+ * from the two columns' totals; otherwise distance is reported as unavailable instead of guessed.
+ */
+export function stravaDistance(cols: string[], rows: Rows): { col?: string; factor: number; reason?: string; note?: string } {
+  const cands = cols.filter((c) => /^distance(_\d+)?(\s*\((km|kilometers?|mi|miles?|m|meters?|metres?)\))?$/i.test(c.trim()));
+  const unitOf = (c: string) => { const m = /\(([a-z]+)\)/i.exec(c)?.[1].toLowerCase(); return m === undefined ? undefined : m.startsWith("k") ? 1000 : m.startsWith("mi") ? 1609.344 : 1; };
+  const stated = cands.filter((c) => unitOf(c) !== undefined);
+  if (stated.length) { const c = stated.find((x) => unitOf(x) === 1) ?? stated[0]; return { col: c, factor: unitOf(c)! }; }
+  if (cands.length >= 2) {
+    const first = cands[0], last = cands[cands.length - 1];
+    let a = 0, b = 0;
+    for (const r of rows) { const x = num(r[first]), y = num(r[last]); if (x > 0 && y > 0) { a += x; b += y; } }
+    const ratio = a ? b / a : NaN;
+    if (Math.abs(ratio - 1000) / 1000 < 0.03) return { col: last, factor: 1, note: "Distance read from the second Distance column, identified as metres (its totals are ~1000× the first, which is therefore km)." };
+    if (Math.abs(ratio - 1609.344) / 1609.344 < 0.03) return { col: last, factor: 1, note: "Distance read from the second Distance column, identified as metres (its totals are ~1609× the first, which is therefore miles)." };
+    return { factor: 1, reason: "The two Distance columns don't match km/miles vs metres, so their unit couldn't be proven; distance is not used." };
+  }
+  return cands.length ? { factor: 1, reason: "The Distance column states no unit, so distance is not used (a header like \"Distance (km)\" would work)." } : { factor: 1 };
+}
+
 export const strava: Parser = {
   id: "strava",
   detect: (files) => files.some((f) => stravaOk(headers(f))),
   parse(files) {
-    const records: Rec[] = []; const diag: FileDiag[] = [];
+    const records: Rec[] = []; const diag: FileDiag[] = []; const warn: string[] = [];
+    const missing: Record<string, number> = {};
     let skipped = 0;
     for (const f of files) {
       if (!stravaOk(headers(f))) { diag.push({ name: f.name, used: false, rows: 0, note: "not a Strava activities file" }); continue; }
       const before = records.length;
-      for (const r of rowsOf(f)) {
+      const rows = rowsOf(f);
+      const cols = Object.keys(rows[0] ?? {});
+      const dist = stravaDistance(cols, rows);
+      if (dist.reason) warn.push(dist.reason); else if (dist.note) warn.push(dist.note);
+      const elevCol = cols.find((c) => /^elevation gain(\s*\((m|ft|feet|meters?|metres?)\))?$/i.test(c.trim()));
+      const elevFactor = elevCol && /\((ft|feet)\)/i.test(elevCol) ? 0.3048 : 1;
+      if (elevCol && !/\(/.test(elevCol) && !warn.some((w) => w.startsWith("Elevation"))) warn.push("Elevation gain has no stated unit and is assumed to be metres (the convention of Strava's bulk export; unverified).");
+      for (const r of rows) {
         const ts = stravaDate(r["Activity Date"] ?? "");
-        const secs = Number(r["Moving Time"] || r["Elapsed Time"]);
+        const moving = num(r["Moving Time"]), elapsed = num(r["Elapsed Time"]);
+        const secs = moving > 0 ? moving : elapsed;
         const type = str(r["Activity Type"]);
         if (!Number.isFinite(ts) || !Number.isFinite(secs) || secs <= 0 || !type) { skipped++; continue; }
-        records.push({ platform: "strava", ts, kind: "activity", entity: type, item: str(r["Activity Name"]) || type, value: secs * 1000 });
+        const rec: Rec = { platform: "strava", ts, kind: "activity", entity: type, item: str(r["Activity Name"]) || type, value: secs * 1000 };
+        if (moving > 0) rec.mv = true;
+        if (elapsed > 0) rec.elapsed = elapsed * 1000;
+        if (dist.col) { const d = num(r[dist.col]) * dist.factor; if (d > 0 && d < 1e6) rec.dist = d; else missing.distance = (missing.distance ?? 0) + 1; }
+        if (elevCol) { const e = num(r[elevCol]) * elevFactor; if (e >= 0 && e < 2e4) rec.elev = e; else missing.elevation = (missing.elevation ?? 0) + 1; }
+        records.push(rec);
       }
       diag.push({ name: f.name, used: true, rows: records.length - before });
     }
-    return finish(records, skipped, "strava-activities", diag, ["Time is moving time where the export has it, otherwise elapsed time. Dates are read as English-language, UTC."]);
+    return finish(records, skipped, "strava-activities", diag, ["Time is moving time where the export has it, otherwise elapsed time. Dates are read as English-language, UTC.", ...warn], missing);
   },
 };
 

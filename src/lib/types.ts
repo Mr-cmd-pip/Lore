@@ -13,6 +13,11 @@ export interface Rec {
   skipped?: boolean;
   commits?: number; // GitHub push events: only when the payload reported it
   lang?: string; // GitHub: only when event metadata included a repository language
+  // Strava, all optional and only set when the export gave a valid, unit-proven number (never defaulted to 0)
+  dist?: number; // metres
+  elev?: number; // metres of elevation gain
+  elapsed?: number; // ms
+  mv?: boolean; // `value` is true moving time (not the elapsed-time fallback), so dist/value is a real speed
 }
 
 export interface Aggregates {

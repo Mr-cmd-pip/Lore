@@ -24,3 +24,8 @@ export function fmtDay(key: string, opts: Intl.DateTimeFormatOptions = { month: 
 
 export const fmtMonth = (key: string) => fmtDay(`${key}-01`, { month: "long", year: "numeric" });
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** Metres → "12.4 km" (one decimal under 100 km) and the exact mile equivalent. */
+export const fmtKm = (m: number) => `${nf.format(m >= 1e5 ? Math.round(m / 1000) : Math.round(m / 100) / 10)} km`;
+export const fmtMiles = (m: number) => `${nf.format(Math.round(m / 160.9344) / 10)} mi`;
+export const fmtMetres = (m: number) => `${nf.format(Math.round(m))} m`;

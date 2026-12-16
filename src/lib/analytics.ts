@@ -3,7 +3,19 @@ import type { Aggregates, Rec, UnitSpec } from "./types";
 
 export interface Period { from: string; to: string } // inclusive YYYY-MM-DD in the chosen time zone
 export interface Ranked { name: string; sub?: string; value: number; count: number; share: number }
+export interface StravaType { type: string; count: number; ms: number; distM?: number; distN: number; elevM?: number; elevN: number; /** metres per second, only over activities that have both a distance and a true moving time */ speed?: { mps: number; n: number } }
+export interface StravaExtras {
+  /** Present only when at least one activity had a valid, unit-proven distance. Totals cover those activities only. */
+  distance?: { totalM: number; n: number; avgM: number; longest: { m: number; day: string; type: string } };
+  elevation?: { totalM: number; n: number; best: { m: number; day: string; type: string }; monthly: { month: string; m: number }[] };
+  movingMs: number; movingN: number;
+  elapsedMs: number; elapsedN: number;
+  byType: StravaType[];
+  activities: number;
+}
+
 export interface Extras {
+  strava?: StravaExtras;
   topAlbums: Ranked[];
   /** Items ranked by number of plays/occurrences (not by total value). */
   replays: Ranked[];
@@ -145,9 +157,27 @@ export function analyze(all: Rec[], o: AnalyzeOpts): Stats {
   const weekdays = Array<number>(7).fill(0);
   let total = 0;
   let longest: { value: number; day: string } | undefined;
+  const sv = { dist: 0, distN: 0, distBest: undefined as { m: number; day: string; type: string } | undefined, elev: 0, elevN: 0, elevBest: undefined as { m: number; day: string; type: string } | undefined, mv: 0, mvN: 0, el: 0, elN: 0, n: 0, months: new Map<string, number>() };
+  const svType = new Map<string, StravaType & { sd: number; st: number; sn: number }>();
   for (const { r, day, hour } of rows) {
     total += r.value;
     if (!longest || r.value > longest.value) longest = { value: r.value, day };
+    if (r.platform === "strava") {
+      sv.n++;
+      const t = svType.get(r.entity) ?? { type: r.entity, count: 0, ms: 0, distN: 0, elevN: 0, sd: 0, st: 0, sn: 0 };
+      t.count++; t.ms += r.value; svType.set(r.entity, t);
+      if (r.mv) { sv.mv += r.value; sv.mvN++; }
+      if (r.elapsed) { sv.el += r.elapsed; sv.elN++; }
+      if (r.dist !== undefined) {
+        sv.dist += r.dist; sv.distN++; t.distM = (t.distM ?? 0) + r.dist; t.distN++;
+        if (!sv.distBest || r.dist > sv.distBest.m) sv.distBest = { m: r.dist, day, type: r.entity };
+        if (r.mv) { t.sd += r.dist; t.st += r.value; t.sn++; }
+      }
+      if (r.elev !== undefined) {
+        sv.elev += r.elev; sv.elevN++; t.elevM = (t.elevM ?? 0) + r.elev; t.elevN++; bump(sv.months, day.slice(0, 7), r.elev);
+        if (!sv.elevBest || r.elev > sv.elevBest.m) sv.elevBest = { m: r.elev, day, type: r.entity };
+      }
+    }
     bump(byDay, day, r.value);
     bump(byMonth, day.slice(0, 7), r.value);
     bump(byWeek, weekStart(day), r.value);
@@ -266,6 +296,12 @@ export function analyze(all: Rec[], o: AnalyzeOpts): Stats {
       skipRate: skipSeen ? { rate: skipTrue / skipSeen, of: skipSeen } : undefined,
       commits: pushes ? { total: commits, pushesCounted, pushes } : undefined,
       github: o.aggregates?.github,
+      strava: sv.n ? {
+        activities: sv.n, movingMs: sv.mv, movingN: sv.mvN, elapsedMs: sv.el, elapsedN: sv.elN,
+        distance: sv.distN ? { totalM: sv.dist, n: sv.distN, avgM: sv.dist / sv.distN, longest: sv.distBest! } : undefined,
+        elevation: sv.elevN ? { totalM: sv.elev, n: sv.elevN, best: sv.elevBest!, monthly: [...sv.months].sort((a, b) => a[0].localeCompare(b[0])).map(([month, m]) => ({ month, m })) } : undefined,
+        byType: [...svType.values()].map(({ sd, st, sn, ...t }) => ({ ...t, speed: sn >= 3 && st > 0 ? { mps: sd / (st / 1000), n: sn } : undefined })).sort((a, b) => b.ms - a.ms),
+      } : undefined,
       kinds: [...kinds].map(([kind, v]) => ({ kind, label: v.label, count: v.count })).sort((a, b) => b.count - a.count),
       longest,
       daily: [...byDay].filter(([d]) => dayNum(d) > dayNum(days[days.length - 1]) - 371).sort((a, b) => a[0].localeCompare(b[0])),
