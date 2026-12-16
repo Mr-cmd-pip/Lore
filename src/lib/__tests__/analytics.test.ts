@@ -68,6 +68,7 @@ describe("analyze", () => {
     const t = Date.now();
     const base = Date.parse("2025-01-01T00:00:00Z");
     run(Array.from({ length: 100_000 }, (_, i) => ({ ...rec("2025-01-01T00:00:00Z"), ts: base + i * 300_000 })));
-    expect(Date.now() - t).toBeLessThan(5000);
-  });
+    // Guards against accidental O(n²) (which takes minutes), not machine speed: 2.1 s under heavy CPU contention, ~0.5 s idle.
+    expect(Date.now() - t).toBeLessThan(10_000);
+  }, 30_000);
 });
