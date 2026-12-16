@@ -31,6 +31,13 @@ The app builds and starts with **no** environment variables (checked: `next buil
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | server only | shared rate limiting (free tier works; optional) |
 `NEXT_PUBLIC_*` values are compiled into the build, so change them **before** building. Never prefix a secret with `NEXT_PUBLIC_`.
 
+## Exact steps for the private beta (nothing has been run)
+1. Vercel dashboard → Add New → Project → import `Mr-cmd-pip/Lore` (framework Next.js, defaults; leave Build/Output settings alone). **Before the first deploy** add Environment Variables for Production and Preview: `NEXT_PUBLIC_LORE_CHANNEL=beta` and `NEXT_PUBLIC_SITE_URL=https://<your-project>.vercel.app` (no trailing slash; use the real URL, or your custom domain once attached). Add **no** Supabase, OAuth, token or Upstash variables.
+2. Project → Settings → Deployment Protection → enable *Vercel Authentication* (or password protection) for all deployments, so only invited people can open the beta.
+3. Deploy. If you learn the final URL only afterwards, update `NEXT_PUBLIC_SITE_URL` and **redeploy** (it is compiled into the build; it drives canonical URLs, sitemap, OG and the https-only `upgrade-insecure-requests` directive).
+4. Walk the post-deploy checklist below, then invite testers to use Help & feedback.
+No backend credentials are needed: the production build and server start were verified from a fresh clone with an empty environment.
+
 ## 3. Deploy (when you decide to)
 1. Push to a Git remote you create, then import it in Vercel; or run `vercel` for a preview. Framework preset: Next.js; defaults are correct (`npm run build`).
 2. Turn on Deployment Protection for the private beta.
