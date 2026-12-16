@@ -1,4 +1,4 @@
-# Lore v0.9.0-beta.1: release checklist
+# Lore v0.9.0-beta.2: release checklist (beta.1 notes retained below)
 
 Controlled private beta. Status as of 2026-12-16. Every checked box was run in this repo; unchecked boxes are open gates. Nothing here claims real-world compatibility beyond what is stated.
 
@@ -12,7 +12,15 @@ Controlled private beta. Status as of 2026-12-16. Every checked box was run in t
 | **Disabled in beta** | All cloud features (channel gate), unless `NEXT_PUBLIC_LORE_CLOUD=verified` |
 | **Unsupported / not built** | Reddit, MyAnimeList, AniList, Last.fm, Steam, Instagram, TikTok importers; WebCodecs MP4; per-link OG images; Spotify/Discord OAuth (export-only by design) |
 
-## Release gates
+## Beta.2 additions (2026-12-16)
+- [x] MIT license + third-party notices; GitHub: private vulnerability reporting, secret scanning, push protection, Dependabot alerts and security updates verified **enabled** via the API; `main` protected (no force-push/deletion, 7 required CI checks, admin may push directly); workflow token read-only
+- [x] Vercel project `lore` created, linked to the GitHub repo, `NEXT_PUBLIC_LORE_CHANNEL=beta`, no backend variables; Deployment Protection set to **all deployments**; unauthenticated requests to both production aliases and `/api/*` return 302 to Vercel sign-in (checked with curl)
+- [x] Local production build: all-page console/hydration test, `qa/privacy.mjs` (no markers in any request, same-origin only, persistence, delete-all empties IndexedDB, report excludes personal data, disabled endpoints answer 501/403)
+- [ ] **Live smoke tests against the protected Vercel URL: NOT DONE.** Creating a protection-bypass credential was not permitted in this session. Run `BASE_URL=… VERCEL_BYPASS=… npx playwright test --project=desktop` and `BASE=… VERCEL_BYPASS=… node qa/privacy.mjs` yourself, or sign in to Vercel in a browser and test manually. Until then production results are **localhost-only**.
+- [ ] Physical-device testing (`docs/DEVICE_TESTING.md`)
+- [ ] Real exports (none in `private-data/`)
+
+## Release gates (beta.1)
 ### Passed (on commit `6f58f62` plus a test-timeout/doc commit; see report for the exact final hash)
 - [x] ESLint clean · [x] `tsc --noEmit` clean
 - [x] Vitest **223 passed, 17 skipped** (the 17 are the live-Supabase tests, skipped without a local stack). One unidentified failure occurred in 1 of 3 runs after the last code change; 10 consecutive runs afterwards passed. Two heavy tests had a 5 s default timeout that was raised; treat Vitest as *intermittent under load* until proven otherwise.

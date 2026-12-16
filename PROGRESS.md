@@ -116,3 +116,9 @@ Resume point for future sessions. Update at the end of every milestone.
 - **Supabase:** live integration tests + runner script written, not run (Docker down). PGlite tests kept.
 - **Beta mode:** /help page (availability states, per-platform guides, data flow, local-only previewable report).
 - **Lesson:** `upgrade-insecure-requests` breaks http://localhost in WebKit; now only sent for https sites. The 4-engine run is what caught it, so partial runs are not enough.
+
+## Beta deployment pass (2026-12-16)
+- MIT license, third-party notices (GSAP's non-OSI "no charge" license documented), GitHub security settings verified through the API, branch protection with required checks (admin bypass so the sole maintainer can still push).
+- Vercel project created and protected before the first deploy; env limited to channel=beta and site URL.
+- Found and fixed with new checks: /help hydration mismatch; false claim that ChatGPT titles are not stored.
+- Blocked: live smoke tests (bypass credential not permitted), real exports, devices.

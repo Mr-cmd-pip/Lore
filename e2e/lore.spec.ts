@@ -671,8 +671,10 @@ test("help page: features carry honest status, cloud is off, and the report prev
 
 test("no page logs console errors or hydration mismatches", async ({ page }) => {
   const errors: string[] = [];
-  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 120)); });
-  page.on("pageerror", (e) => errors.push(String(e).slice(0, 120)));
+  // Firefox logs a CSP "blocked a JavaScript eval" line for a dependency's try/catch-guarded feature test (`Function("return function*(){}")`); the code has a fallback and nothing breaks. Documented in docs/SECURITY.md.
+  const known = /blocked a JavaScript eval/;
+  page.on("console", (m) => { if (m.type() === "error" && !known.test(m.text())) errors.push(m.text().slice(0, 120)); });
+  page.on("pageerror", (e) => { if (!known.test(String(e))) errors.push(String(e).slice(0, 120)); });
   for (const p of ["/", "/dashboard", "/import", "/studio", "/life", "/compare", "/loreprint", "/identity", "/help", "/settings", "/privacy", "/terms", "/login", "/wrapped/demo"]) {
     await page.goto(p); await page.waitForTimeout(800);
   }

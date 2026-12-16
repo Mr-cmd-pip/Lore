@@ -31,7 +31,7 @@ The app builds and starts with **no** environment variables (checked: `next buil
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | server only | shared rate limiting (free tier works; optional) |
 `NEXT_PUBLIC_*` values are compiled into the build, so change them **before** building. Never prefix a secret with `NEXT_PUBLIC_`.
 
-## Exact steps for the private beta (nothing has been run)
+## Exact steps for the private beta (done for project `lore` on 2026-12-16; kept as the repeatable recipe)
 1. Vercel dashboard → Add New → Project → import `Mr-cmd-pip/Lore` (framework Next.js, defaults; leave Build/Output settings alone). **Before the first deploy** add Environment Variables for Production and Preview: `NEXT_PUBLIC_LORE_CHANNEL=beta` and `NEXT_PUBLIC_SITE_URL=https://<your-project>.vercel.app` (no trailing slash; use the real URL, or your custom domain once attached). Add **no** Supabase, OAuth, token or Upstash variables.
 2. Project → Settings → Deployment Protection → enable *Vercel Authentication* (or password protection) for all deployments, so only invited people can open the beta.
 3. Deploy. If you learn the final URL only afterwards, update `NEXT_PUBLIC_SITE_URL` and **redeploy** (it is compiled into the build; it drives canonical URLs, sitemap, OG and the https-only `upgrade-insecure-requests` directive).
@@ -60,3 +60,6 @@ No backend credentials are needed: the production build and server start were ve
 - `script-src` keeps `'unsafe-inline'` (see `docs/SECURITY.md`).
 - In-app rate limits are per-instance unless Upstash is configured; add Vercel Firewall rules for `/api/*`.
 - No analytics or error reporting is installed, by design. Learn about problems from the Help page's report and from `get_runtime_errors`/logs in Vercel.
+
+## Live deployment record
+Project `lore` (team hobby plan), production aliases `lore-teal.vercel.app` and `lore-ghost-of-deadlines-past.vercel.app`, Git-connected to `Mr-cmd-pip/Lore`, Deployment Protection = *Vercel Authentication, all deployments* (verified: unauthenticated requests get a 302 to Vercel SSO, including `/api/*`). Testers need a Vercel account that is a member of the team, or use shareable links you generate. To run automated checks against it you must create an *Protection Bypass for Automation* secret in Project → Settings → Deployment Protection, pass it as `VERCEL_BYPASS`, and **revoke it afterwards**.

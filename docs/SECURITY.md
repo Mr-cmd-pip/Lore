@@ -36,6 +36,7 @@ Settings → Delete everything clears the whole IndexedDB database; e2e now asse
 `npm audit`: 0 vulnerabilities at release candidate. CI fails on high severity.
 
 ## Findings not fixed
+- Firefox prints a CSP console error ("blocked a JavaScript eval") on pages that load the importer dependencies: a bundled library feature-tests `Function("return function*(){}")` inside try/catch. The CSP correctly refuses it, the library falls back, nothing breaks, and `'unsafe-eval'` is deliberately not allowed.
 - `unsafe-inline` scripts (above).
 - Per-instance rate limits unless Upstash is configured.
 - Live Supabase/OAuth behaviour unverified (Docker unavailable here).
