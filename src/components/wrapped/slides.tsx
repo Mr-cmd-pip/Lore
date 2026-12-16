@@ -7,6 +7,7 @@ import { fmtDay, fmtKm, fmtMetres, fmtMiles, fmtMonth, fmtNumber, fmtShort, pct,
 import { highlights } from "@/lib/highlights";
 import { PALETTES, type RecapConfig, type SlideKind, type SourceData } from "@/lib/recap";
 import { PLATFORMS } from "@/lib/platforms";
+import { hasMotif, Motif } from "./motifs";
 import { Counter, MorphShape, Pattern, Rise, useLevel, useTr, Words, type Variant } from "./motion";
 
 export function Stage({ cfg, children, className = "", style }: { cfg: RecapConfig; children: ReactNode; className?: string; style?: CSSProperties }) {
@@ -39,12 +40,12 @@ const PATTERN: Record<string, Variant> = {
 /** Content-heavy slides get a quiet backdrop so type always wins. */
 const STRENGTH: Record<string, number> = { intro: 1, total: 0.4, archetype: 0.55 };
 
-export function Frame({ kind, seed, cfg, progress, children, pattern }: { kind: string; seed: string; cfg: RecapConfig; progress: MotionValue<number>; children: ReactNode; pattern?: Variant }) {
+export function Frame({ kind, seed, cfg, progress, children, pattern, motif }: { kind: string; seed: string; cfg: RecapConfig; progress: MotionValue<number>; children: ReactNode; pattern?: Variant; /** platform whose signature composition replaces the generic pattern (auto pattern only) */ motif?: string }) {
   return (
     <div className="absolute inset-0">
       {cfg.pattern !== "none" && (
         <div className="absolute inset-0" style={{ opacity: STRENGTH[kind] ?? 0.28 }}>
-          <Pattern variant={cfg.pattern === "auto" ? pattern ?? PATTERN[kind] ?? "rings" : (cfg.pattern as Variant)} seed={seed} progress={progress} />
+          {cfg.pattern === "auto" && motif && hasMotif(motif) ? <Motif platform={motif} seed={seed} progress={progress} /> : <Pattern variant={cfg.pattern === "auto" ? pattern ?? PATTERN[kind] ?? "rings" : (cfg.pattern as Variant)} seed={seed} progress={progress} />}
         </div>
       )}
       <div className="relative z-10 flex size-full flex-col p-[8cqw] pt-[18cqw] text-[var(--rw-fg)]">{children}</div>
@@ -80,7 +81,7 @@ function useGrow(ms = 1400) {
 export function IntroSlide({ all, cfg, period, progress }: Omit<SlideProps, "s">) {
   const multi = all.length > 1;
   return (
-    <Frame kind="intro" seed="intro" cfg={cfg} progress={progress} pattern={multi ? undefined : INTRO[all[0].platform]?.pattern}>
+    <Frame kind="intro" seed="intro" cfg={cfg} progress={progress} pattern={multi ? undefined : INTRO[all[0].platform]?.pattern} motif={multi ? undefined : all[0].platform}>
       <div className="absolute inset-x-0 bottom-0 h-[62%]" aria-hidden style={{ background: "linear-gradient(to top, var(--rw-bg) 8%, color-mix(in srgb, var(--rw-bg) 70%, transparent) 55%, transparent)" }} />
       <div className="relative mt-auto">
         <Rise className="mb-[4cqw] flex items-center gap-[2cqw] text-[4cqw] font-bold"><Chevrons size="5cqw" /> LORE · {period}</Rise>
@@ -101,7 +102,7 @@ export function TotalSlide({ s, cfg, period, progress }: SlideProps) {
   );
   const prev = s.stats.previous?.pctChange;
   return (
-    <Frame kind="total" seed={s.key + "t"} cfg={cfg} progress={progress}>
+    <Frame kind="total" seed={s.key + "t"} cfg={cfg} progress={progress} motif={s.platform}>
       <Kicker s={s} period={period} />
       <div className="my-auto">
         {echo(0.35, -1)}{echo(0.6, 1)}
