@@ -40,7 +40,7 @@ export function ChapterSlide({ all, cfg, period, progress, chapter }: Omit<Slide
         </ol>
       )}
       {data?.kind === "rhythm" && (<>
-        <ol className="mt-[7cqw] flex flex-col" style={{ gap: `${4 * k}cqw` }}>
+        <ol className="flex flex-col" style={{ marginTop: `${data.rows.length > 4 ? 3.5 : 7}cqw`, gap: `${(data.rows.length > 4 ? 2.4 : 4) * k}cqw` }}>
           {data.rows.map((r, i) => (
             <li key={r.key}>
               <div className="flex items-baseline gap-[2.5cqw]">{dots(r.accent)}<span className="min-w-0 flex-1 truncate text-[4cqw] font-bold">{r.label}</span><span className="text-[3.2cqw] opacity-80">peak {r.busiestHour}</span></div>
@@ -51,7 +51,7 @@ export function ChapterSlide({ all, cfg, period, progress, chapter }: Omit<Slide
             </li>
           ))}
         </ol>
-        <Rise delay={1.2} className="mt-auto text-[3.3cqw] leading-snug opacity-75">Brightest = that platform&apos;s busiest hour. Similar timing doesn&apos;t mean the activity is related.</Rise>
+        <Rise delay={1.2} className="mt-auto pt-[2cqw] text-[3cqw] leading-snug opacity-75">Brightest = busiest hour. Similar timing doesn&apos;t mean the activities are related.</Rise>
       </>)}
       {data?.kind === "events" && (
         <ol className="mt-[6cqw] flex flex-col gap-[3.6cqw] border-l-[0.5cqw] pl-[5cqw]" style={{ borderColor: "var(--rw-a)" }}>

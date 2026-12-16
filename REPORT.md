@@ -14,7 +14,7 @@
 | `npm audit` | 0 vulnerabilities |
 | Route audit | 14 routes: 200 (404 for an unknown path), 0 console errors, 0 dead internal links, no placeholder text |
 | Export files | PNG header-checked for exact pixel size (1080×1350, 1920×1080, 2160×2160, identity 2160×2700, Loreprint 1080×1350); video decoded in a `<video>`: 720×720, finite duration ≈ slides, playback advances; PDF flow asserts one page per slide and `@page` size; SVG asserted free of metadata/ids/names |
-Screenshots: `qa/visual.mjs` sweeps 10 targets (8 platforms, multi-platform, Life Lore) × 6 viewports (320–1440) and records geometry overflows to `qa-screens/` (git-ignored; regenerate with `node qa/visual.mjs`, contact sheets with `node qa/sheet.mjs`). Final sweep: no geometry issues on the single-platform and multi targets at all six viewports.
+Screenshots: `qa/visual.mjs` sweeps 10 targets (8 platforms, multi-platform, Life Lore) × 6 viewports (320–1440) and records geometry overflows to `qa-screens/` (git-ignored; regenerate with `node qa/visual.mjs`, contact sheets with `node qa/sheet.mjs`). Final sweep (re-run after the last change): no geometry issues on any of the 10 targets at all six viewports.
 
 ## Release-candidate pass (this session)
 | Phase | Delivered | Commit |
