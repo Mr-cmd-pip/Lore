@@ -16,7 +16,7 @@ export function ChapterSlide({ all, cfg, period, progress, chapter }: Omit<Slide
   const data = chapterData(chapter, all, { hideNames: cfg.life?.hideNames ?? false });
   const rows = data?.kind === "identity" || data?.kind === "rhythm" ? data.rows.length : data?.kind === "days" || data?.kind === "lines" ? data.lines.length : 0;
   const cap = data?.kind === "identity" ? 3.2 : data?.kind === "rhythm" ? 3.8 : data?.kind === "days" ? 3.8 : 5.5;
-  const k = Math.min(1.45, cap / Math.max(1, rows)); // shrink type when many platforms share a slide; grow it (up to 1.45×) when only a few do, so the card is not mostly empty
+  const k = Math.min(1.2, cap / Math.max(1, rows)); // shrink type when many platforms share a slide; grow it (up to 1.2×) when only a few do, so the card is not mostly empty
   const crowded = k < 1;
   const dots = (a: string) => <span className="size-[3cqw] shrink-0 rounded-full" style={{ background: a }} />;
   return (
