@@ -2,14 +2,12 @@
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildSlides, resolvePeriod, type RecapConfig, type SlideKind, type SourceData } from "@/lib/recap";
-import { downloadPng, FORMATS, type FormatId } from "./export";
-import { VideoExport } from "./VideoExport";
-import { MorphBackdrop } from "./motion";
-import { LevelCtx } from "./motion";
-import { ArchetypeSlide, CalendarSlide, DiscoverSlide, DistanceSlide, ElevationSlide, TypesSlide, EvolutionSlide, HighlightsSlide, IntroSlide, MilestonesSlide, OverviewSlide, PeakSlide, SlideProps, Stage, StreakSlide, SummaryCard, TopSlide, TotalSlide } from "./slides";
+import { ExportStudio } from "./ExportStudio";
+import { LevelCtx, MorphBackdrop } from "./motion";
+import { SlideBody } from "./SlideView";
+import { Stage } from "./slides";
 
 const DURATION = 7;
-const BODY = { total: TotalSlide, peak: PeakSlide, top: TopSlide, highlights: HighlightsSlide, streak: StreakSlide, discover: DiscoverSlide, evolution: EvolutionSlide, calendar: CalendarSlide, distance: DistanceSlide, elevation: ElevationSlide, types: TypesSlide, archetype: ArchetypeSlide, milestones: MilestonesSlide } as const;
 
 const slideVariants = {
   enter: (c: { axis: "x" | "y"; sign: number; level: string }) => (c.level === "off" ? { opacity: 0 } : { opacity: 0, [c.axis]: `${c.sign * 100}%` }),
@@ -29,13 +27,10 @@ export function Viewer({ cfg, sources, onClose, embedded = false, frozen = false
   const [index, setIndex] = useState(() => Math.max(0, Math.min(initialIndex, buildSlides(cfg, sources).length - 1)));
   const [nav, setNav] = useState({ axis: "x" as "x" | "y", sign: 1 });
   const [paused, setPaused] = useState(!!reduced || frozen); // reduced motion: manual advance, no auto-play
-  const [exportFmt, setExportFmt] = useState<FormatId | null>(null);
-  const [videoOpen, setVideoOpen] = useState(false);
-  const still = useMotionValue(1); // slides rendered for video sit at their final state
+  const [exportOpen, setExportOpen] = useState(false);
   const progress = useMotionValue(0);
   const last = index === slides.length - 1;
   const root = useRef<HTMLDivElement>(null);
-  const exportNode = useRef<HTMLDivElement>(null);
 
   const go = useCallback((to: number) => {
     setIndex((cur) => {
@@ -94,25 +89,8 @@ export function Viewer({ cfg, sources, onClose, embedded = false, frozen = false
     go(index + (e.clientX - r.left < r.width * 0.3 ? -1 : 1));
   };
 
-  // export: render the static card at full size off-screen, then rasterise it
-  useEffect(() => {
-    if (!exportFmt) return;
-    const f = FORMATS[exportFmt];
-    const t = setTimeout(async () => {
-      try { if (exportNode.current) await downloadPng(exportNode.current, f.w, f.h, `lore-${period.replace(/\s+/g, "-").toLowerCase()}-${exportFmt}.png`); }
-      finally { setExportFmt(null); }
-    }, 150);
-    return () => clearTimeout(t);
-  }, [exportFmt, period]);
-
   const slide = slides[index];
-  const src = live.find((s) => s.key === slide.source) ?? live[0];
-  const common = { all: live, cfg, period, progress };
-  let body: React.ReactNode;
-  if (slide.kind === "intro") body = <IntroSlide {...common} />;
-  else if (slide.kind === "overview") body = <OverviewSlide {...common} />;
-  else if (slide.kind === "summary") body = <SummaryCard sources={live} cfg={cfg} period={period} kinds={kinds} ratio={9 / 16} inset />;
-  else { const B = BODY[slide.kind] as React.ComponentType<SlideProps>; body = <B {...common} s={src} />; }
+  const body = <SlideBody slide={slide} live={live} cfg={cfg} period={period} kinds={kinds} progress={progress} ratio={9 / 16} inset />;
   const demo = live.some((s) => s.demo);
   const dur = level === "off" ? 0.15 : level === "calm" ? 0.35 : 0.7;
 
@@ -151,37 +129,12 @@ export function Viewer({ cfg, sources, onClose, embedded = false, frozen = false
 
           {last && (
             <div data-ui className="absolute inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-center gap-[1.6cqw] p-[3cqw] text-[3cqw] font-bold text-[var(--rw-fg)]">
-              {(Object.keys(FORMATS) as FormatId[]).map((f) => (
-                <button key={f} className="rounded-full border-[0.3cqw] border-current px-[3cqw] py-[1.2cqw] disabled:opacity-50" disabled={!!exportFmt} onClick={() => setExportFmt(f)}>PNG · {FORMATS[f].label}</button>
-              ))}
-              <button className="rounded-full border-[0.3cqw] border-current px-[3cqw] py-[1.2cqw]" onClick={() => setVideoOpen(true)}>Video</button>
-              <button className="rounded-full border-[0.3cqw] border-current px-[3cqw] py-[1.2cqw]" onClick={() => window.print()}>PDF</button>
+              <button className="rounded-full border-[0.3cqw] border-current px-[4cqw] py-[1.6cqw]" onClick={() => { setPaused(true); setExportOpen(true); }}>Export…</button>
             </div>
           )}
         </Stage>
 
-        {videoOpen && (
-          <VideoExport cfg={cfg} count={slides.length} name={`lore-${period.replace(/\s+/g, "-").toLowerCase()}`} onClose={() => setVideoOpen(false)}
-            render={(i) => {
-              const sl = slides[i], s2 = live.find((s) => s.key === sl.source) ?? live[0], c2 = { all: live, cfg, period, progress: still };
-              if (sl.kind === "intro") return <IntroSlide {...c2} />;
-              if (sl.kind === "overview") return <OverviewSlide {...c2} />;
-              if (sl.kind === "summary") return <SummaryCard sources={live} cfg={cfg} period={period} kinds={kinds} ratio={9 / 16} inset />;
-              const B = BODY[sl.kind] as React.ComponentType<SlideProps>;
-              return <B {...c2} s={s2} />;
-            }} />
-        )}
-
-        {exportFmt && (
-          <div aria-hidden style={{ position: "fixed", left: -99999, top: 0, width: FORMATS[exportFmt].w, height: FORMATS[exportFmt].h }}>
-            <Stage cfg={cfg} className="size-full"><div ref={exportNode} className="absolute inset-0 overflow-hidden" style={{ width: FORMATS[exportFmt].w, height: FORMATS[exportFmt].h }}><SummaryCard sources={live} cfg={cfg} period={period} kinds={kinds} ratio={FORMATS[exportFmt].w / FORMATS[exportFmt].h} animated={false} /></div></Stage>
-          </div>
-        )}
-        <div className="print-only print-sheet" aria-hidden>
-          <Stage cfg={cfg} style={{ width: "152mm", height: "270mm", margin: "0 auto", printColorAdjust: "exact", WebkitPrintColorAdjust: "exact" } as React.CSSProperties}>
-            <SummaryCard sources={live} cfg={cfg} period={period} kinds={kinds} ratio={9 / 16} animated={false} />
-          </Stage>
-        </div>
+        {exportOpen && <ExportStudio cfg={cfg} slides={slides} live={live} period={period} kinds={kinds} startIndex={index} onClose={() => setExportOpen(false)} />}
       </div>
     </LevelCtx.Provider>
   );

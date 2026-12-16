@@ -7,7 +7,7 @@ import { fmtDay, fmtKm, fmtMetres, fmtMiles, fmtMonth, fmtNumber, fmtShort, pct,
 import { highlights } from "@/lib/highlights";
 import { PALETTES, type RecapConfig, type SlideKind, type SourceData } from "@/lib/recap";
 import { PLATFORMS } from "@/lib/platforms";
-import { Counter, MorphShape, Pattern, Rise, useLevel, Words, type Variant } from "./motion";
+import { Counter, MorphShape, Pattern, Rise, useLevel, useTr, Words, type Variant } from "./motion";
 
 export function Stage({ cfg, children, className = "", style }: { cfg: RecapConfig; children: ReactNode; className?: string; style?: CSSProperties }) {
   const p = PALETTES[cfg.palette];
@@ -92,10 +92,11 @@ export function IntroSlide({ all, cfg, period, progress }: Omit<SlideProps, "s">
 }
 
 export function TotalSlide({ s, cfg, period, progress }: SlideProps) {
+  const tr = useTr();
   const { n } = statNumber(s.stats.total, s.unit);
   const size = fit(fmtNumber(n).length, 26);
   const echo = (o: number, side: number) => (
-    <motion.div aria-hidden initial={{ x: side * 40, opacity: 0 }} animate={{ x: 0, opacity: o }} transition={{ delay: 0.3, duration: 0.9 }} className="display whitespace-nowrap"
+    <motion.div aria-hidden initial={{ x: side * 40, opacity: 0 }} animate={{ x: 0, opacity: o }} transition={tr({ delay: 0.3, duration: 0.9 })} className="display whitespace-nowrap"
       style={{ fontSize: `${size}cqw`, color: "transparent", WebkitTextStroke: "0.4cqw var(--rw-fg)" }}>{fmtNumber(n)}</motion.div>
   );
   const prev = s.stats.previous?.pctChange;
@@ -117,6 +118,7 @@ export function TotalSlide({ s, cfg, period, progress }: SlideProps) {
 
 const DOW = ["M", "T", "W", "T", "F", "S", "S"];
 export function PeakSlide({ s, cfg, period, progress }: SlideProps) {
+  const tr = useTr();
   const st = s.stats;
   const wd = [1, 2, 3, 4, 5, 6, 0].map((i) => st.weekdays[i]);
   const max = Math.max(...wd, 1);
@@ -131,7 +133,7 @@ export function PeakSlide({ s, cfg, period, progress }: SlideProps) {
           <div key={i} className="flex h-full flex-1 flex-col items-center gap-[1cqw]">
             <div className="flex min-h-0 w-full flex-1 items-end">
               <motion.div className="w-full rounded-t-[1cqw]" style={{ background: v === max ? "var(--rw-a)" : "var(--rw-fg)", opacity: v === max ? 1 : 0.35 }}
-                initial={{ height: 0 }} animate={{ height: `${Math.max(4, (v / max) * 100)}%` }} transition={{ delay: 0.5 + i * 0.05, duration: 0.8 }} />
+                initial={{ height: 0 }} animate={{ height: `${Math.max(4, (v / max) * 100)}%` }} transition={tr({ delay: 0.5 + i * 0.05, duration: 0.8 })} />
             </div>
             <span className="text-[3cqw] font-semibold">{DOW[i]}</span>
           </div>
@@ -145,6 +147,7 @@ export function PeakSlide({ s, cfg, period, progress }: SlideProps) {
 }
 
 export function TopSlide({ s, cfg, period, progress }: SlideProps) {
+  const tr = useTr();
   const final = s.stats.topEntities;
   const level = useLevel();
   // the list first appears in reverse and then re-sorts into place, so the ranking is seen to resolve
@@ -158,13 +161,13 @@ export function TopSlide({ s, cfg, period, progress }: SlideProps) {
       <Words className="display mt-[6cqw] block text-[12cqw]" text={`Your top ${PLATFORMS[s.platform].entityNoun}`} delay={0.1} />
       <ol className="mt-[6cqw] flex flex-col gap-[3.2cqw]">
         {rows.map((r, i) => (
-          <motion.li key={r.name} layout="position" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: settled ? 0 : 0.3 + i * 0.1, duration: 0.7, layout: { duration: 0.9, ease: [0.76, 0, 0.24, 1] } }}>
+          <motion.li key={r.name} layout="position" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={tr({ delay: settled ? 0 : 0.3 + i * 0.1, duration: 0.7, layout: { duration: 0.9, ease: [0.76, 0, 0.24, 1] } })}>
             <div className="flex items-baseline gap-[3cqw]">
               <span className="display w-[9cqw] text-[8cqw]" style={{ color: "var(--rw-a)" }}>{final.indexOf(r) + 1}</span>
               <span className={`min-w-0 flex-1 truncate font-bold ${final.indexOf(r) === 0 ? "text-[7.5cqw]" : "text-[5cqw]"}`}>{r.name}</span>
               <Counter value={r.value} className="shrink-0 text-[3.4cqw] opacity-75" format={(n) => fmtShort(n, s.unit)} />
             </div>
-            <motion.div className="ml-[12cqw] mt-[1cqw] h-[1.2cqw] origin-left rounded-full" style={{ background: s.accent }} initial={{ scaleX: 0 }} animate={{ scaleX: r.value / top }} transition={{ delay: 0.6, duration: 0.9 }} />
+            <motion.div className="ml-[12cqw] mt-[1cqw] h-[1.2cqw] origin-left rounded-full" style={{ background: s.accent }} initial={{ scaleX: 0 }} animate={{ scaleX: r.value / top }} transition={tr({ delay: 0.6, duration: 0.9 })} />
           </motion.li>
         ))}
       </ol>
@@ -203,6 +206,7 @@ export function HighlightsSlide({ s, cfg, period, progress }: SlideProps) {
 }
 
 export function StreakSlide({ s, cfg, period, progress }: SlideProps) {
+  const tr = useTr();
   const st = s.stats.longestStreak;
   const n = Math.min(st.length, 30);
   const pts = Array.from({ length: n }, (_, i) => [4 + (92 * i) / Math.max(1, n - 1), 22 + Math.sin(i * 0.8) * 12] as [number, number]);
@@ -217,8 +221,8 @@ export function StreakSlide({ s, cfg, period, progress }: SlideProps) {
         <span className="text-[8cqw] font-bold">{st.length === 1 ? "day" : "days"}</span>
       </div>
       <svg viewBox="0 0 100 44" className="mt-[6cqw] w-full" aria-hidden>
-        <motion.path d={d} fill="none" stroke="var(--rw-a)" strokeWidth={1.6} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 2, ease: "easeInOut", delay: 0.3 }} />
-        {pts.map(([x, y], i) => <motion.circle key={i} cx={x} cy={y} r={1.3} fill="var(--rw-fg)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 + (2 * i) / n }} />)}
+        <motion.path d={d} fill="none" stroke="var(--rw-a)" strokeWidth={1.6} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={tr({ duration: 2, ease: "easeInOut", delay: 0.3 })} />
+        {pts.map(([x, y], i) => <motion.circle key={i} cx={x} cy={y} r={1.3} fill="var(--rw-fg)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={tr({ delay: 0.3 + (2 * i) / n })} />)}
       </svg>
       <Rise delay={1} className="mt-auto text-[4cqw] opacity-85">{st.start && st.end ? `${fmt(st.start)} → ${fmt(st.end)}` : ""}{st.length > 30 ? " · first 30 days drawn" : ""}</Rise>
     </Frame>
@@ -252,6 +256,7 @@ export function DiscoverSlide({ s, cfg, period, progress }: SlideProps) {
 }
 
 export function EvolutionSlide({ s, cfg, period, progress }: SlideProps) {
+  const tr = useTr();
   const m = s.stats.monthly;
   const max = Math.max(...m.map((x) => x.value), 1);
   const x = (i: number) => 4 + (92 * i) / Math.max(1, m.length - 1);
@@ -264,10 +269,10 @@ export function EvolutionSlide({ s, cfg, period, progress }: SlideProps) {
       <Kicker s={s} period={period} />
       <Words className="display mt-[6cqw] block text-[12cqw]" text="How it unfolded" delay={0.1} />
       <svg viewBox="0 0 100 64" className="mt-[10cqw] w-full" role="img" aria-label="Activity by month">
-        {pts.length > 1 && <motion.path d={area<[number, number]>().x((q) => q[0]).y0(56).y1((q) => q[1]).curve(curveMonotoneX)(pts) ?? ""} fill="var(--rw-a)" initial={{ opacity: 0 }} animate={{ opacity: 0.22 }} transition={{ delay: 1.2, duration: 0.8 }} />}
-        {pts.length > 1 && <motion.path d={d} fill="none" stroke="var(--rw-a)" strokeWidth={1.4} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.8, ease: "easeInOut", delay: 0.3 }} />}
+        {pts.length > 1 && <motion.path d={area<[number, number]>().x((q) => q[0]).y0(56).y1((q) => q[1]).curve(curveMonotoneX)(pts) ?? ""} fill="var(--rw-a)" initial={{ opacity: 0 }} animate={{ opacity: 0.22 }} transition={tr({ delay: 1.2, duration: 0.8 })} />}
+        {pts.length > 1 && <motion.path d={d} fill="none" stroke="var(--rw-a)" strokeWidth={1.4} strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={tr({ duration: 1.8, ease: "easeInOut", delay: 0.3 })} />}
         {pts.length === 1 && <rect x={46} y={y(m[0].value)} width={8} height={56 - y(m[0].value)} fill="var(--rw-a)" />}
-        <motion.circle cx={x(peak)} cy={y(m[peak].value)} r={2.2} fill="var(--rw-fg)" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 1.8 }} style={{ transformOrigin: `${x(peak)}px ${y(m[peak].value)}px` }} />
+        <motion.circle cx={x(peak)} cy={y(m[peak].value)} r={2.2} fill="var(--rw-fg)" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={tr({ delay: 1.8 })} style={{ transformOrigin: `${x(peak)}px ${y(m[peak].value)}px` }} />
         {m.map((q, i) => (m.length <= 12 || q.month.endsWith("-01")) && <text key={q.month} x={x(i)} y={62} textAnchor="middle" fontSize="3" fill="var(--rw-fg)" opacity={0.8}>{m.length <= 12 ? fmtMonth(q.month).slice(0, 1) : q.month.slice(0, 4)}</text>)}
       </svg>
       <Rise delay={1.6} className="mt-auto text-[4.4cqw] font-medium">
@@ -298,6 +303,7 @@ export function ArchetypeSlide({ s, cfg, period, progress }: SlideProps) {
 const EVEREST = 8849; // metres above sea level
 
 export function DistanceSlide({ s, cfg, period, progress }: SlideProps) {
+  const tr = useTr();
   const x = s.stats.extras.strava!, d = x.distance!;
   const types = x.byType.filter((t) => t.distM).sort((a, b) => b.distM! - a.distM!);
   const top = types[0]?.distM ?? 1;
@@ -312,7 +318,7 @@ export function DistanceSlide({ s, cfg, period, progress }: SlideProps) {
         {types.slice(0, 4).map((t, i) => (
           <li key={t.type}>
             <div className="flex items-baseline justify-between gap-[3cqw]"><span className="truncate text-[5cqw] font-bold">{t.type}</span><span className="shrink-0 text-[3.8cqw]">{fmtKm(t.distM!)}{t.speed ? ` · ${(t.speed.mps * 3.6).toFixed(1)} km/h` : ""}</span></div>
-            <motion.div className="mt-[1cqw] h-[1.6cqw] origin-left rounded-full" style={{ background: i ? "var(--rw-b)" : "var(--rw-a)" }} initial={{ scaleX: 0 }} animate={{ scaleX: t.distM! / top }} transition={{ delay: 0.7 + i * 0.12, duration: 0.9 }} />
+            <motion.div className="mt-[1cqw] h-[1.6cqw] origin-left rounded-full" style={{ background: i ? "var(--rw-b)" : "var(--rw-a)" }} initial={{ scaleX: 0 }} animate={{ scaleX: t.distM! / top }} transition={tr({ delay: 0.7 + i * 0.12, duration: 0.9 })} />
           </li>
         ))}
       </ol>
@@ -324,6 +330,7 @@ export function DistanceSlide({ s, cfg, period, progress }: SlideProps) {
 }
 
 export function ElevationSlide({ s, cfg, period, progress }: SlideProps) {
+  const tr = useTr();
   const x = s.stats.extras.strava!, e = x.elevation!;
   const m = e.monthly, max = Math.max(...m.map((q) => q.m), 1);
   const X = (i: number) => 2 + (96 * i) / Math.max(1, m.length - 1);
@@ -338,8 +345,8 @@ export function ElevationSlide({ s, cfg, period, progress }: SlideProps) {
       <Rise delay={0.9} className="text-[4cqw] opacity-80">of elevation gain, about {(e.totalM / EVEREST).toFixed(1)}× the height of Everest above sea level.</Rise>
       {pts.length > 1 && (
         <svg viewBox="0 0 100 58" className="mt-[8cqw] w-full" role="img" aria-label="Elevation gain by month">
-          <motion.path d={ridge(0.6)} fill="var(--rw-b)" initial={{ opacity: 0 }} animate={{ opacity: 0.45 }} transition={{ delay: 0.5, duration: 0.8 }} />
-          <motion.path d={ridge(1)} fill="var(--rw-a)" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 0.85, y: 0 }} transition={{ delay: 0.8, duration: 0.9 }} />
+          <motion.path d={ridge(0.6)} fill="var(--rw-b)" initial={{ opacity: 0 }} animate={{ opacity: 0.45 }} transition={tr({ delay: 0.5, duration: 0.8 })} />
+          <motion.path d={ridge(1)} fill="var(--rw-a)" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 0.85, y: 0 }} transition={tr({ delay: 0.8, duration: 0.9 })} />
         </svg>
       )}
       <Rise delay={1.5} className="mt-auto text-[3.6cqw] leading-snug opacity-85">
@@ -350,6 +357,7 @@ export function ElevationSlide({ s, cfg, period, progress }: SlideProps) {
 }
 
 export function TypesSlide({ s, cfg, period, progress }: SlideProps) {
+  const tr = useTr();
   const x = s.stats.extras.strava!;
   const total = x.byType.reduce((a, t) => a + t.ms, 0) || 1;
   const COL = ["var(--rw-a)", "var(--rw-b)", "var(--rw-c)", "var(--rw-fg)"];
@@ -358,11 +366,11 @@ export function TypesSlide({ s, cfg, period, progress }: SlideProps) {
       <Kicker s={s} period={period} />
       <Words className="display mt-[6cqw] block text-[12cqw]" text="Your mix" delay={0.1} />
       <div className="mt-[8cqw] flex h-[9cqw] w-full overflow-hidden rounded-full" role="img" aria-label="Share of time by activity type">
-        {x.byType.slice(0, 4).map((t, i) => <motion.div key={t.type} style={{ background: COL[i], flexGrow: t.ms }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 + i * 0.15 }} />)}
+        {x.byType.slice(0, 4).map((t, i) => <motion.div key={t.type} style={{ background: COL[i], flexGrow: t.ms }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={tr({ delay: 0.3 + i * 0.15 })} />)}
       </div>
       <ol className="mt-[8cqw] flex flex-col gap-[3.5cqw]">
         {x.byType.slice(0, 4).map((t, i) => (
-          <motion.li key={t.type} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + i * 0.12 }} className="flex items-center gap-[3cqw]">
+          <motion.li key={t.type} initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={tr({ delay: 0.5 + i * 0.12 })} className="flex items-center gap-[3cqw]">
             <span className="size-[3.6cqw] shrink-0 rounded-full" style={{ background: COL[i] }} />
             <span className="min-w-0 flex-1 truncate text-[5.4cqw] font-bold">{t.type}</span>
             <span className="shrink-0 text-[3.8cqw]">{pct(t.ms / total)} · {fmtNumber(t.count)}×</span>
@@ -376,6 +384,7 @@ export function TypesSlide({ s, cfg, period, progress }: SlideProps) {
 
 /** One square per day, a row per month (up to 12), brighter = busier. Rows appear top to bottom. */
 export function CalendarSlide({ s, cfg, period, progress }: SlideProps) {
+  const tr = useTr();
   const level = useLevel();
   const daily = s.stats.extras.daily;
   const byDay = new Map(daily);
@@ -397,7 +406,7 @@ export function CalendarSlide({ s, cfg, period, progress }: SlideProps) {
               {Array.from({ length: dim }, (_, d) => {
                 const day = `${key}-${String(d + 1).padStart(2, "0")}`, v = byDay.get(day) ?? 0;
                 return <motion.rect key={day} x={3.6 + d} y={r + 0.06} width={0.88} height={0.88} rx={0.2} fill={v ? "var(--rw-a)" : "var(--rw-fg)"}
-                  initial={level === "off" ? false : { opacity: 0 }} animate={{ opacity: v ? 0.25 + 0.75 * Math.sqrt(v / max) : 0.1 }} transition={{ delay: 0.3 + r * 0.12 + d * 0.006, duration: 0.4 }} />;
+                  initial={level === "off" ? false : { opacity: 0 }} animate={{ opacity: v ? 0.25 + 0.75 * Math.sqrt(v / max) : 0.1 }} transition={tr({ delay: 0.3 + r * 0.12 + d * 0.006, duration: 0.4 })} />;
               })}
             </g>
           );
@@ -411,6 +420,7 @@ export function CalendarSlide({ s, cfg, period, progress }: SlideProps) {
 }
 
 export function MilestonesSlide({ s, cfg, period, progress }: SlideProps) {
+  const tr = useTr();
   const level = useLevel();
   const ms = s.stats.milestones.slice(-5);
   return (
@@ -419,9 +429,9 @@ export function MilestonesSlide({ s, cfg, period, progress }: SlideProps) {
       <Words className="display mt-[6cqw] block text-[14cqw]" text="Milestones" delay={0.1} />
       <ol className="relative mt-[8cqw] flex flex-col gap-[6cqw] border-l-[0.8cqw] border-[var(--rw-fg)] pl-[6cqw]">
         {ms.map((m, i) => (
-          <motion.li key={i} initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.4 + i * 0.7, duration: 0.7 }} className="relative origin-left">
+          <motion.li key={i} initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={tr({ delay: 0.4 + i * 0.7, duration: 0.7 })} className="relative origin-left">
             <span className="absolute -left-[8.2cqw] top-[1cqw] size-[3.4cqw] rounded-full" style={{ background: "var(--rw-a)" }} />
-            {level !== "off" && <motion.span aria-hidden className="absolute -left-[8.2cqw] top-[1cqw] size-[3.4cqw] rounded-full border-[0.5cqw]" style={{ borderColor: "var(--rw-a)" }} initial={{ scale: 1, opacity: 0.9 }} animate={{ scale: 3.4, opacity: 0 }} transition={{ delay: 0.4 + i * 0.7, duration: 1 }} />}
+            {level !== "off" && <motion.span aria-hidden className="absolute -left-[8.2cqw] top-[1cqw] size-[3.4cqw] rounded-full border-[0.5cqw]" style={{ borderColor: "var(--rw-a)" }} initial={{ scale: 1, opacity: 0.9 }} animate={{ scale: 3.4, opacity: 0 }} transition={tr({ delay: 0.4 + i * 0.7, duration: 1 })} />}
             <div className="text-[3.6cqw] font-semibold opacity-75">{fmtDay(m.day, { month: "long", day: "numeric", year: "numeric" })}</div>
             <div className={`font-bold leading-tight ${i === ms.length - 1 ? "text-[8cqw]" : "text-[6.2cqw]"}`} style={i === ms.length - 1 ? { color: "var(--rw-a)" } : undefined}>{m.label}</div>
           </motion.li>

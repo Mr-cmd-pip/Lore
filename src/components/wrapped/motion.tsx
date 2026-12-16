@@ -1,9 +1,10 @@
 "use client";
 import gsap from "gsap";
-import { animate, motion, useTransform, type MotionValue } from "motion/react";
+import { animate, motion, useTransform, type MotionValue, type Transition } from "motion/react";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Intensity } from "@/lib/recap";
 import { fmtNumber } from "@/lib/format";
+import { backdropBlobs, BACKDROP_ALPHA } from "@/lib/backdrop";
 
 /** full = everything; calm = shorter, no parallax/loops; off = no movement (also forced by prefers-reduced-motion). */
 export const LevelCtx = createContext<Intensity>("full");
@@ -24,6 +25,12 @@ export function Words({ text, className = "", delay = 0 }: { text: string; class
       ))}
     </span>
   );
+}
+
+/** Wraps a raw `transition` so it obeys the motion level: off = jump to the final state, calm = short and delay-trimmed. */
+export function useTr() {
+  const level = useLevel();
+  return (t: Transition): Transition => (level === "off" ? { duration: 0, delay: 0 } : level === "calm" ? { ...t, delay: ((t as { delay?: number }).delay ?? 0) * 0.4, duration: Math.min((t as { duration?: number }).duration ?? 0.4, 0.4) } : t);
 }
 
 export function Rise({ children, delay = 0, className = "", style }: { children: ReactNode; delay?: number; className?: string; style?: React.CSSProperties }) {
@@ -125,18 +132,14 @@ export function MorphShape({ id, color }: { id: string; color: string }) {
   return <svg viewBox="0 0 100 100" className="size-full" aria-hidden><rect ref={ref} x="10" y="10" width="80" height="80" rx={start} fill={color} /></svg>;
 }
 
-/** Soft colour shapes behind the slides. They drift and morph to a new arrangement on every slide change (static when motion is off). */
+/** Soft colour shapes behind the slides. They drift to a new arrangement on every slide change (static when motion is off). Geometry: lib/backdrop. */
 export function MorphBackdrop({ index }: { index: number }) {
   const level = useLevel();
-  const blobs = [0, 1, 2].map((k) => {
-    const h = Math.abs(hash(`bd${index}-${k}`));
-    return { x: (h % 80) - 10, y: ((h >> 4) % 90) - 10, size: 45 + ((h >> 8) % 35), r: [`${30 + (h % 40)}% ${70 - (h % 40)}% ${40 + ((h >> 3) % 30)}% ${60 - ((h >> 3) % 30)}%`, `${50 + ((h >> 5) % 30)}%`][k % 2 ? 0 : 1], c: COLORS[k] };
-  });
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-      {blobs.map((b, k) => (
-        <motion.div key={k} className="absolute" style={{ background: b.c, filter: "blur(2.5cqw)" }}
-          initial={false} animate={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.size}%`, height: `${b.size * 0.56}%`, borderRadius: b.r, opacity: level === "off" ? 0.1 : 0.16 }}
+      {backdropBlobs(index).map((b) => (
+        <motion.div key={b.c} className="absolute" style={{ background: `radial-gradient(closest-side, ${COLORS[b.c]}, transparent)`, opacity: BACKDROP_ALPHA }}
+          initial={false} animate={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }}
           transition={{ duration: level === "off" ? 0 : level === "calm" ? 0.8 : 1.8, ease: [0.76, 0, 0.24, 1] }} />
       ))}
     </div>

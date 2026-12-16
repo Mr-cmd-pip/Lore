@@ -1,11 +1,4 @@
-/** Pure helpers for the video exporter (unit tested). */
-export const VIDEO_SIZES = {
-  story: { label: "Story 9:16", w: 720, h: 1280 },
-  square: { label: "Square 1:1", w: 720, h: 720 },
-  landscape: { label: "Landscape 16:9", w: 1280, h: 720 },
-} as const;
-export type VideoSize = keyof typeof VIDEO_SIZES;
-
+/** Pure helpers for the video exporter (unit tested). Sizes live in export.ts. */
 const CANDIDATES = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
 
 /** First container the browser can really record. Undefined means video export is unavailable. */
@@ -29,5 +22,8 @@ export function frameAt(t: number, slides: number, secPerSlide: number, fade = 0
   const local = clamped - index * secPerSlide;
   const f = Math.min(fade, secPerSlide / 2);
   const mix = index < slides - 1 && local > secPerSlide - f ? (local - (secPerSlide - f)) / f : 0;
-  return { index, next: mix > 0 ? index + 1 : undefined, mix, zoom: 1 + 0.04 * (local / secPerSlide), done: t >= total };
+  // the backdrop starts drifting to the next slide's arrangement a little before the cross-fade, like the live viewer
+  const span = Math.min(1.2, secPerSlide * 0.6);
+  const morph = index < slides - 1 && local > secPerSlide - span ? (local - (secPerSlide - span)) / span : 0;
+  return { index, next: mix > 0 ? index + 1 : undefined, mix, morph, zoom: 1 + 0.04 * (local / secPerSlide), done: t >= total };
 }

@@ -80,9 +80,14 @@ test("demo recap: keyboard to the summary, export PNG, replay", async ({ page })
   await expect(page.getByText("DEMO DATA").first()).toBeVisible();
   for (let i = 1; i < total; i++) await page.keyboard.press("ArrowRight");
   await expect(bar).toHaveAttribute("aria-valuenow", String(total));
+  await page.getByRole("button", { name: "Export…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Export" });
+  await dlg.getByRole("button", { name: "Summary" }).click();
+  await dlg.getByRole("button", { name: "Export PNG" }).click();
   const dl = page.waitForEvent("download");
-  await page.getByRole("button", { name: /PNG · Story/ }).click();
-  expect((await dl).suggestedFilename()).toMatch(/lore-2026-story\.png/);
+  await dlg.getByRole("link", { name: "Download PNG" }).click();
+  expect((await dl).suggestedFilename()).toMatch(/^lore-2026-9x16-\d+-summary\.png$/);
+  await dlg.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Replay from start" }).click();
   await expect(bar).toHaveAttribute("aria-valuenow", "1");
 });
@@ -270,40 +275,57 @@ test("video export records a real file with progress and honest format", async (
   const bar = page.getByRole("progressbar").first();
   const total = Number(await bar.getAttribute("aria-valuemax"));
   for (let i = 1; i < total; i++) await page.keyboard.press("ArrowRight");
-  await page.getByRole("button", { name: "Video", exact: true }).click();
-  const dlg = page.getByRole("dialog", { name: "Export video" });
+  await page.getByRole("button", { name: "Export…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Export" });
+  await dlg.getByRole("tab", { name: "Video" }).click();
   await expect(dlg).toContainText(/Your browser will produce a (WebM|MP4) file/);
   await dlg.getByLabel("Seconds per slide").selectOption("1");
-  await dlg.getByLabel("Shape").selectOption("square");
-  await dlg.getByRole("button", { name: "Start" }).click();
-  await expect(dlg.getByRole("progressbar", { name: "Recording progress" })).toBeVisible({ timeout: 60_000 });
-  const link = dlg.getByRole("link", { name: "Download video" });
+  await dlg.getByLabel("Aspect ratio").selectOption("1:1");
+  await dlg.getByRole("button", { name: "Record video" }).click();
+  await expect(dlg.getByRole("progressbar", { name: "Export progress" })).toBeVisible({ timeout: 60_000 });
+  const link = dlg.getByRole("link", { name: /Download (WEBM|MP4)/ });
   await expect(link).toBeVisible({ timeout: 60_000 });
+  // the produced file must decode, have the requested size and a real duration, and actually play
+  const media = await page.evaluate(async ([href, slides]) => {
+    const v = document.createElement("video"); v.muted = true; v.src = href as string;
+    await new Promise<void>((ok, bad) => { v.onloadedmetadata = () => ok(); v.onerror = () => bad(new Error("video failed to load")); });
+    if (!Number.isFinite(v.duration)) { // MediaRecorder files often lack a duration header: seek past the end to learn it
+      await new Promise<void>((ok) => { v.ondurationchange = () => { if (Number.isFinite(v.duration)) ok(); }; v.currentTime = 1e7; });
+      v.currentTime = 0;
+    }
+    await v.play(); await new Promise((r) => setTimeout(r, 800)); const t = v.currentTime; v.pause();
+    return { w: v.videoWidth, h: v.videoHeight, duration: v.duration, played: t, slides };
+  }, [await link.getAttribute("href"), total] as const);
+  expect([media.w, media.h]).toEqual([720, 720]);
+  expect(Math.abs(media.duration - total)).toBeLessThan(2.5); // 1 s per slide
+  expect(media.played).toBeGreaterThan(0.2);
   const dl = page.waitForEvent("download");
   await link.click();
   const file = await (await dl).path();
   expect((await import("node:fs")).statSync(file).size).toBeGreaterThan(5_000);
-  expect(await link.getAttribute("download")).toMatch(/-square\.(webm|mp4)$/);
-  expect((await dlg.textContent())!).toMatch(/Done: [\d.]+ MB (WEBM|MP4)/);
+  expect(await link.getAttribute("download")).toMatch(/-1x1\.(webm|mp4)$/);
+  expect((await dlg.textContent())!).toMatch(/Done: [\d.]+ (MB|KB)/);
 });
 
 test("video export can be cancelled, and unsupported browsers get a clear message", async ({ page }) => {
   await page.goto("/wrapped/demo");
   const total = Number(await page.getByRole("progressbar").first().getAttribute("aria-valuemax"));
   for (let i = 1; i < total; i++) await page.keyboard.press("ArrowRight");
-  await page.getByRole("button", { name: "Video", exact: true }).click();
-  const dlg = page.getByRole("dialog", { name: "Export video" });
-  await dlg.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Export…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Export" });
+  await dlg.getByRole("tab", { name: "Video" }).click();
+  await dlg.getByRole("button", { name: "Record video" }).click();
   await dlg.getByRole("button", { name: "Cancel" }).click();
-  await expect(dlg.getByRole("button", { name: "Start" })).toBeVisible();
-  await expect(dlg.getByRole("link", { name: "Download video" })).toHaveCount(0);
+  await expect(dlg.getByRole("button", { name: "Record video" })).toBeVisible();
+  await expect(dlg.getByRole("link", { name: /Download/ })).toHaveCount(0);
   await dlg.getByRole("button", { name: "Close" }).click();
   await page.addInitScript(() => { Object.defineProperty(window, "MediaRecorder", { value: undefined }); });
   await page.reload();
   const t2 = Number(await page.getByRole("progressbar").first().getAttribute("aria-valuemax"));
   for (let i = 1; i < t2; i++) await page.keyboard.press("ArrowRight");
-  await page.getByRole("button", { name: "Video", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Export video" })).toContainText(/video export isn.t available/);
+  await page.getByRole("button", { name: "Export…" }).click();
+  await page.getByRole("dialog", { name: "Export" }).getByRole("tab", { name: "Video" }).click();
+  await expect(page.getByRole("dialog", { name: "Export" })).toContainText(/video export isn.t available/);
 });
 
 test("security headers and CSP are served; app still works under CSP", async ({ page, request }) => {
@@ -345,4 +367,64 @@ test("recap includes the calendar heatmap and a resolving ranking", async ({ pag
   for (let i = 0; i < 40 && !(await page.getByText("Your top artists").first().isVisible()); i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(350); }
   const first = page.locator("ol li").first();
   await expect(first).toContainText("Velvet Static", { timeout: 5000 }); // after the re-sort the leader is first
+});
+
+test("export studio: PNG dimensions follow ratio and resolution, multi-slide gives a zip", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/wrapped/demo");
+  const total = Number(await page.getByRole("progressbar").first().getAttribute("aria-valuemax"));
+  for (let i = 1; i < total; i++) await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "Export…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Export" });
+  await dlg.getByRole("button", { name: "Summary" }).click();
+  const cases: [string, string, number, number][] = [["4:5", "1", 1080, 1350], ["16:9", "1", 1920, 1080], ["1:1", "2", 2160, 2160]];
+  for (const [ratio, scale, w, h] of cases) {
+    await dlg.getByLabel("Aspect ratio").selectOption(ratio);
+    await dlg.getByLabel("Resolution").selectOption(scale);
+    await dlg.getByRole("button", { name: "Export PNG" }).click();
+    const link = dlg.getByRole("link", { name: "Download PNG" });
+    await expect(link).toBeVisible({ timeout: 60_000 });
+    const dims = await page.evaluate(async (href) => { const img = new Image(); img.src = href; await img.decode(); return [img.naturalWidth, img.naturalHeight]; }, (await link.getAttribute("href"))!);
+    expect(dims).toEqual([w, h]);
+  }
+  // two slides → one zip with two PNGs
+  await dlg.getByRole("button", { name: "Current" }).click();
+  await dlg.getByRole("checkbox").nth(1).check();
+  await dlg.getByLabel("Resolution").selectOption("1");
+  await dlg.getByRole("button", { name: "Export 2 PNGs" }).click();
+  const zip = dlg.getByRole("link", { name: "Download ZIP" });
+  await expect(zip).toBeVisible({ timeout: 60_000 });
+  expect(await zip.getAttribute("download")).toMatch(/\.zip$/);
+});
+
+test("export studio: theme and background options change the render", async ({ page }) => {
+  await page.goto("/wrapped/demo");
+  await page.keyboard.press("Space");
+  const total = Number(await page.getByRole("progressbar").first().getAttribute("aria-valuemax"));
+  for (let i = 1; i < total; i++) await page.keyboard.press("ArrowRight");
+  await page.getByRole("button", { name: "Export…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Export" });
+  const prev = dlg.getByRole("img", { name: /Preview of/ });
+  await expect(prev).toBeVisible();
+  const before = await prev.screenshot();
+  await dlg.getByLabel("Theme").selectOption("paper");
+  await expect.poll(async () => (await prev.screenshot()).equals(before)).toBe(false);
+  await dlg.getByLabel("Show background shapes").uncheck();
+  await expect(dlg.getByLabel("Show background shapes")).not.toBeChecked();
+});
+
+test("PDF export opens the browser print flow with one page per slide", async ({ page }) => {
+  await page.goto("/wrapped/demo");
+  await page.keyboard.press("Space");
+  const total = Number(await page.getByRole("progressbar").first().getAttribute("aria-valuemax"));
+  for (let i = 1; i < total; i++) await page.keyboard.press("ArrowRight");
+  await page.evaluate(() => { (window as unknown as { __printed: number }).__printed = 0; window.print = () => { (window as unknown as { __printed: number }).__printed++; }; });
+  await page.getByRole("button", { name: "Export…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Export" });
+  await dlg.getByRole("tab", { name: "PDF" }).click();
+  await expect(dlg).toContainText(/Save as PDF/);
+  await dlg.getByRole("button", { name: "Open print dialog" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __printed: number }).__printed)).toBe(1);
+  await expect(page.locator(".print-sheet > div")).toHaveCount(1);
+  expect(await page.locator(".print-sheet style").textContent()).toMatch(/@page \{ size: 152mm 270mm/);
 });

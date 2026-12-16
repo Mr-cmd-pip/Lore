@@ -30,3 +30,12 @@ describe("frameAt", () => {
     expect(frameAt(0.99, 2, 1).mix).toBeLessThanOrEqual(1);
   });
 });
+
+describe("frameAt backdrop morph", () => {
+  it("is 0 early in a slide, ramps to 1 by its end, and never on the last slide", () => {
+    expect(frameAt(0.5, 3, 3).morph).toBe(0);
+    expect(frameAt(2.4, 3, 3).morph).toBeGreaterThan(0);
+    expect(frameAt(2.999, 3, 3).morph).toBeCloseTo(1, 1);
+    expect(frameAt(8.5, 3, 3).morph).toBe(0);
+  });
+});
