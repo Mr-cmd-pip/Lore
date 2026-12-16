@@ -3,6 +3,12 @@
 **One line.** Lore ("Your year, as lore.") turns the data exports you already own into a Wrapped-style, swipeable recap, entirely in your browser.
 **Status.** Private beta (v0.9.x). Built by one person. No users, revenue or testimonials exist yet, and none are claimed here.
 
+## My role
+Sole designer, engineer and QA: product definition, interaction and visual design, the parsing and analytics engine, the rendering/export pipeline, security review, test strategy, CI, and the Vercel/GitHub release process. AI coding assistance (Claude Code) was used throughout; every claim in this document is backed by a test, a measurement or a written limitation in the repository.
+
+## Design process
+Started from the Wrapped format (full-height story cards, one idea per slide, count-up numbers), then pushed each design question through the privacy rule: if a visual needs data we would rather not keep, we change the visual. Iterated with automated screenshot sweeps (6 viewports × 10 targets), then froze motion to make visual regression deterministic. Each platform has its own colour and motif; units are never summed across platforms, which shaped Life Lore into chapters rather than one grand total. Identity labels show their rules so they read as descriptions of data, not judgments of people.
+
 ## Why
 Year-in-review recaps are delightful but exist only where a company chooses to build one, and they require trusting that company with more data. The data protection laws behind "download your data" give people the raw exports, which are unreadable. Lore asks: can the recap be made *where the data already is*, on your device, with nothing sent anywhere?
 
@@ -52,6 +58,15 @@ Nothing leaves the left half of that diagram. A release-channel gate keeps the c
 
 ## Accessibility
 Keyboard-operable story viewer and exports, reduced-motion support (recap does not autoplay), WCAG 2 A/AA axe scans with zero violations on all pages, labelled controls and live regions.
+
+## Deployment process
+GitHub (public, MIT) → GitHub Actions on every push and PR (lint, types, unit tests, build, audit, four-engine e2e, serial video, Linux visual in a pinned Playwright container) → Vercel Git integration (protected beta, `NEXT_PUBLIC_LORE_CHANNEL=beta`, no backend credentials). Tags and prereleases mark each beta; deployment protection covers every alias; a temporary automation secret was used once for live smoke tests and revoked.
+
+## Performance (Apple M1, synthetic data, production build)
+100k records: 0.27 s parse-to-preview; 500k: 1.2 s; 1M: 2.5 s (≈370 MB main-thread peak). Desktop slide animation 60 fps; mobile emulation (4× CPU throttle) ≈57 fps; home page Lighthouse mobile 98–100. Method and caveats in `docs/PERFORMANCE.md`.
+
+## Roadmap
+Validate each importer against a real export and drop its Experimental label; physical-device testing; tester feedback; then, separately, verify and enable accounts/sync/sharing (live Supabase tests exist but have never run). No feature work is planned before v1.0 beyond fixes from beta feedback.
 
 ## Limitations (honest)
 Only the ChatGPT importer is verified on a real export; the other seven are experimental. Cloud features have never run against a live backend. No physical-device testing yet (`docs/DEVICE_TESTING.md`). CSP allows inline scripts. Video is real-time and browser dependent. See `RELEASE_CHECKLIST.md`.
