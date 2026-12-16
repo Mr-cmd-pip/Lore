@@ -22,7 +22,7 @@ npx playwright test --project=firefox --project=webkit   # other engines
 ## Honest status
 - **No platform parser has been verified against a real export yet.** Layouts come from community documentation; see `docs/PLATFORMS.md`. Real-export testing belongs in git-ignored `private-data/`.
 - Supabase schema/RLS is tested on PGlite, **not** yet on a running Supabase stack; sign-in, GitHub OAuth and sync were never exercised live. See `docs/SUPABASE.md`, `docs/OAUTH.md`.
-- Not built: Reddit, MAL/AniList, Last.fm, Steam, Instagram/TikTok importers; recap viewer upgrades (heatmaps, platform intros); WebCodecs/MP4 muxing; per-link OG images. See `PROGRESS.md` and `REPORT.md`.
+- Not built: Reddit, MAL/AniList, Last.fm, Steam, Instagram/TikTok importers; WebCodecs/MP4 muxing; per-link OG images. See `PROGRESS.md` and `REPORT.md`.
 
 ## Docs
 `PROGRESS.md` (decisions, milestones) · `REPORT.md` (final report) · `docs/SUPABASE.md` · `docs/OAUTH.md` · `docs/PLATFORMS.md` · `docs/EXPORT.md` · `docs/DEPLOY.md` · `/privacy` page.

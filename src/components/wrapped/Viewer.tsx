@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildSlides, resolvePeriod, type RecapConfig, type SlideKind, type SourceData } from "@/lib/recap";
 import { downloadPng, FORMATS, type FormatId } from "./export";
 import { VideoExport } from "./VideoExport";
+import { MorphBackdrop } from "./motion";
 import { LevelCtx } from "./motion";
-import { ArchetypeSlide, DiscoverSlide, EvolutionSlide, HighlightsSlide, IntroSlide, MilestonesSlide, OverviewSlide, PeakSlide, SlideProps, Stage, StreakSlide, SummaryCard, TopSlide, TotalSlide } from "./slides";
+import { ArchetypeSlide, CalendarSlide, DiscoverSlide, EvolutionSlide, HighlightsSlide, IntroSlide, MilestonesSlide, OverviewSlide, PeakSlide, SlideProps, Stage, StreakSlide, SummaryCard, TopSlide, TotalSlide } from "./slides";
 
 const DURATION = 7;
-const BODY = { total: TotalSlide, peak: PeakSlide, top: TopSlide, highlights: HighlightsSlide, streak: StreakSlide, discover: DiscoverSlide, evolution: EvolutionSlide, archetype: ArchetypeSlide, milestones: MilestonesSlide } as const;
+const BODY = { total: TotalSlide, peak: PeakSlide, top: TopSlide, highlights: HighlightsSlide, streak: StreakSlide, discover: DiscoverSlide, evolution: EvolutionSlide, calendar: CalendarSlide, archetype: ArchetypeSlide, milestones: MilestonesSlide } as const;
 
 const slideVariants = {
   enter: (c: { axis: "x" | "y"; sign: number; level: string }) => (c.level === "off" ? { opacity: 0 } : { opacity: 0, [c.axis]: `${c.sign * 100}%` }),
@@ -120,6 +121,7 @@ export function Viewer({ cfg, sources, onClose, embedded = false }: { cfg: Recap
         tabIndex={embedded ? 0 : undefined} onKeyDown={embedded ? key : undefined} role="region" aria-roledescription="carousel" aria-label={`Lore recap, ${period}`}>
         <Stage cfg={cfg} className={embedded ? "h-full" : "h-dvh sm:rounded-2xl"}
           style={{ aspectRatio: "9 / 16", maxWidth: "100%", touchAction: "pan-y" }}>
+          <MorphBackdrop index={index} />
           <div className="absolute inset-0 select-none" onPointerDown={onDown} onPointerUp={onUp} onPointerCancel={() => { if (down.current) { clearTimeout(down.current.timer); down.current = null; } }}>
             <AnimatePresence initial={false} custom={{ ...nav, level }}>
               <motion.div key={slide.id} className="absolute inset-0" custom={{ ...nav, level }} variants={slideVariants} initial="enter" animate="center" exit="exit" transition={{ duration: dur, ease: [0.76, 0, 0.24, 1] }} aria-live="polite">

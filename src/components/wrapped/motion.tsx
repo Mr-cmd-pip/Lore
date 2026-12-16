@@ -124,3 +124,21 @@ export function MorphShape({ id, color }: { id: string; color: string }) {
   }, [level, start]);
   return <svg viewBox="0 0 100 100" className="size-full" aria-hidden><rect ref={ref} x="10" y="10" width="80" height="80" rx={start} fill={color} /></svg>;
 }
+
+/** Soft colour shapes behind the slides. They drift and morph to a new arrangement on every slide change (static when motion is off). */
+export function MorphBackdrop({ index }: { index: number }) {
+  const level = useLevel();
+  const blobs = [0, 1, 2].map((k) => {
+    const h = Math.abs(hash(`bd${index}-${k}`));
+    return { x: (h % 80) - 10, y: ((h >> 4) % 90) - 10, size: 45 + ((h >> 8) % 35), r: [`${30 + (h % 40)}% ${70 - (h % 40)}% ${40 + ((h >> 3) % 30)}% ${60 - ((h >> 3) % 30)}%`, `${50 + ((h >> 5) % 30)}%`][k % 2 ? 0 : 1], c: COLORS[k] };
+  });
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      {blobs.map((b, k) => (
+        <motion.div key={k} className="absolute" style={{ background: b.c, filter: "blur(2.5cqw)" }}
+          initial={false} animate={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.size}%`, height: `${b.size * 0.56}%`, borderRadius: b.r, opacity: level === "off" ? 0.1 : 0.16 }}
+          transition={{ duration: level === "off" ? 0 : level === "calm" ? 0.8 : 1.8, ease: [0.76, 0, 0.24, 1] }} />
+      ))}
+    </div>
+  );
+}

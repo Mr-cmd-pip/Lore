@@ -17,6 +17,10 @@ export interface Extras {
   kinds: { kind: string; label: string; count: number }[];
   firstTs?: number;
   lastTs?: number;
+  /** Largest single record (a session, a binge, a ride) and its day. */
+  longest?: { value: number; day: string };
+  /** Per-day totals for the last 371 days of activity (non-zero days only), for the calendar heatmap. */
+  daily: [string, number][];
   yearly: { year: string; value: number }[];
   /** From the whole import, not filtered to the period. */
   words: [string, number][];
@@ -111,7 +115,7 @@ function emptyStats(unit: UnitSpec, period: Period | undefined, periodDays: numb
     empty: true, unit, period, periodDays, events: 0, total: 0, activeDays: 0, longestStreak: { length: 0 },
     topEntities: [], topItems: [], distinctEntities: 0, distinctItems: 0, monthly: [], hours: Array(24).fill(0), weekdays: Array(7).fill(0),
     milestones: [], archetype: { id: "none", name: "No activity yet", why: "There is no data in this period." }, insights: [],
-    extras: { topAlbums: [], replays: [], languages: [], kinds: [], yearly: [], words: [], emojis: [] },
+    extras: { topAlbums: [], replays: [], languages: [], kinds: [], daily: [], yearly: [], words: [], emojis: [] },
   };
 }
 
@@ -140,8 +144,10 @@ export function analyze(all: Rec[], o: AnalyzeOpts): Stats {
   const hours = Array<number>(24).fill(0);
   const weekdays = Array<number>(7).fill(0);
   let total = 0;
+  let longest: { value: number; day: string } | undefined;
   for (const { r, day, hour } of rows) {
     total += r.value;
+    if (!longest || r.value > longest.value) longest = { value: r.value, day };
     bump(byDay, day, r.value);
     bump(byMonth, day.slice(0, 7), r.value);
     bump(byWeek, weekStart(day), r.value);
@@ -261,6 +267,8 @@ export function analyze(all: Rec[], o: AnalyzeOpts): Stats {
       commits: pushes ? { total: commits, pushesCounted, pushes } : undefined,
       github: o.aggregates?.github,
       kinds: [...kinds].map(([kind, v]) => ({ kind, label: v.label, count: v.count })).sort((a, b) => b.count - a.count),
+      longest,
+      daily: [...byDay].filter(([d]) => dayNum(d) > dayNum(days[days.length - 1]) - 371).sort((a, b) => a[0].localeCompare(b[0])),
       firstTs: rows[0].r.ts, lastTs: rows[rows.length - 1].r.ts,
       yearly: [...byYear].sort((a, b) => a[0].localeCompare(b[0])).map(([year, value]) => ({ year, value })),
       words: o.aggregates?.words.slice(0, 10) ?? [], emojis: o.aggregates?.emojis.slice(0, 10) ?? [],

@@ -1,4 +1,4 @@
-import { fmtDay, fmtNumber, fmtShort, pct } from "./format";
+import { fmtDay, fmtMonth, fmtNumber, fmtShort, pct } from "./format";
 import type { SourceData } from "./recap";
 
 export interface Section { title: string; rows: { k: string; v: string }[]; note?: string }
@@ -34,6 +34,24 @@ export function highlights(s: SourceData): Section[] {
     if (!g) out.push(x.languages.length
       ? { title: "Languages", rows: x.languages.slice(0, 3).map((l) => ({ k: l.name, v: `${fmtNumber(l.count)} PRs` })), note: "Only from pull requests that carried a repository language." }
       : { title: "Languages", rows: [], note: "Unavailable in public event data." });
+  } else {
+    const st = s.stats, u = s.unit, top = st.topEntities;
+    const record = (noun: string) => ({ title: "Your record", rows: [{ k: `First ${noun}`, v: day(x.firstTs!) }, { k: `Latest ${noun}`, v: day(x.lastTs!) }] });
+    const busiest = st.peakDay ? { k: "Busiest day", v: `${fmtShort(st.peakDay.value, u)} · ${fmtDay(st.peakDay.day, { month: "short", day: "numeric" })}` } : undefined;
+    if (s.platform === "chatgpt") {
+      out.push(record("prompt"));
+      out.push({ title: "Conversations", rows: [{ k: "Chats you wrote in", v: fmtNumber(st.distinctEntities) }, { k: "Prompts per chat", v: (st.events / st.distinctEntities).toFixed(1) }, { k: "Longest chat", v: `${fmtNumber(top[0].count)} prompts` }, ...(busiest ? [busiest] : [])], note: "Counts only. Chat titles and text aren't shown here." });
+    } else if (s.platform === "youtube") {
+      out.push({ title: "Channels", rows: [{ k: "Channels watched", v: fmtNumber(st.distinctEntities) }, { k: `Most watched: ${top[0].name}`, v: `${fmtNumber(top[0].count)} videos` }, ...(busiest ? [busiest] : [])], note: "Videos watched; YouTube's history has no watch time." });
+    } else if (s.platform === "netflix") {
+      out.push({ title: "Shows & films", rows: [{ k: "Different titles", v: fmtNumber(st.distinctEntities) }, { k: `Most watched: ${top[0].name}`, v: fmtShort(top[0].value, u) }, ...(x.longest ? [{ k: "Longest sitting", v: `${fmtShort(x.longest.value, u)} · ${fmtDay(x.longest.day, { month: "short", day: "numeric" })}` }] : []), ...(busiest ? [busiest] : [])] });
+    } else if (s.platform === "letterboxd") {
+      out.push({ title: "By decade", rows: top.slice(0, 3).map((d) => ({ k: d.name, v: `${fmtNumber(d.count)} films` })), note: "Decade of each film's release year." });
+      if (st.peakMonth) out.push({ title: "Busiest month", rows: [{ k: fmtMonth(st.peakMonth.month), v: fmtShort(st.peakMonth.value, u) }] });
+    } else if (s.platform === "strava") {
+      out.push({ title: "Activity types", rows: top.slice(0, 3).map((t) => ({ k: t.name, v: fmtShort(t.value, u) })) });
+      out.push({ title: "Sessions", rows: [{ k: "Average session", v: fmtShort(st.total / st.events, u) }, ...(x.longest ? [{ k: "Longest session", v: `${fmtShort(x.longest.value, u)} · ${fmtDay(x.longest.day, { month: "short", day: "numeric" })}` }] : [])], note: "Time only; this build doesn't read distance or elevation." });
+    }
   }
   return out;
 }

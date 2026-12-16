@@ -334,3 +334,15 @@ test("privacy page, sitemap, robots and OG image exist", async ({ page, request 
   const og = await request.get("/opengraph-image");
   expect(og.headers()["content-type"]).toBe("image/png");
 });
+
+test("recap includes the calendar heatmap and a resolving ranking", async ({ page }) => {
+  await page.goto("/wrapped/demo");
+  await page.keyboard.press("Space");
+  for (let i = 0; i < 40 && !(await page.getByText("Every day, at a glance").first().isVisible()); i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(350); }
+  await expect(page.getByRole("img", { name: /Calendar heatmap: active on \d+ days/ })).toBeVisible();
+  await page.goto("/wrapped/demo");
+  await page.keyboard.press("Space");
+  for (let i = 0; i < 40 && !(await page.getByText("Your top artists").first().isVisible()); i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(350); }
+  const first = page.locator("ol li").first();
+  await expect(first).toContainText("Velvet Static", { timeout: 5000 }); // after the re-sort the leader is first
+});

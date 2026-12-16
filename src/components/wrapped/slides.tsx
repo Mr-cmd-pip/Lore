@@ -23,17 +23,27 @@ export interface SlideProps { s: SourceData; all: SourceData[]; cfg: RecapConfig
 
 const VERB: Record<string, string> = { spotify: "minutes listened", discord: "messages sent", github: "public GitHub events", netflix: "minutes watched", chatgpt: "prompts sent", youtube: "videos watched", letterboxd: "films logged", strava: "minutes active" };
 const verb = (s: SourceData) => VERB[s.platform] ?? s.unit.noun;
+const INTRO: Record<string, { line: string; pattern: Variant }> = {
+  spotify: { line: "Press play on the year.", pattern: "rings" },
+  discord: { line: "Everything you said, counted.", pattern: "blocks" },
+  github: { line: "Your commit history, rewound.", pattern: "stripes" },
+  netflix: { line: "The credits are rolling.", pattern: "stripes" },
+  chatgpt: { line: "Every question you asked.", pattern: "blocks" },
+  youtube: { line: "Every video you pressed play on.", pattern: "arcs" },
+  letterboxd: { line: "A year in frames.", pattern: "arcs" },
+  strava: { line: "Every minute you moved.", pattern: "arcs" },
+};
 const PATTERN: Record<string, Variant> = { intro: "rings", total: "stripes", peak: "arcs", top: "blocks", streak: "arcs", discover: "rings", evolution: "stripes", archetype: "rings", milestones: "blocks", overview: "blocks" };
 
 /** Content-heavy slides get a quiet backdrop so type always wins. */
 const STRENGTH: Record<string, number> = { intro: 1, total: 0.4, archetype: 0.55 };
 
-export function Frame({ kind, seed, cfg, progress, children }: { kind: string; seed: string; cfg: RecapConfig; progress: MotionValue<number>; children: ReactNode }) {
+export function Frame({ kind, seed, cfg, progress, children, pattern }: { kind: string; seed: string; cfg: RecapConfig; progress: MotionValue<number>; children: ReactNode; pattern?: Variant }) {
   return (
     <div className="absolute inset-0">
       {cfg.pattern !== "none" && (
         <div className="absolute inset-0" style={{ opacity: STRENGTH[kind] ?? 0.28 }}>
-          <Pattern variant={cfg.pattern === "auto" ? PATTERN[kind] ?? "rings" : (cfg.pattern as Variant)} seed={seed} progress={progress} />
+          <Pattern variant={cfg.pattern === "auto" ? pattern ?? PATTERN[kind] ?? "rings" : (cfg.pattern as Variant)} seed={seed} progress={progress} />
         </div>
       )}
       <div className="relative z-10 flex size-full flex-col p-[8cqw] pt-[18cqw] text-[var(--rw-fg)]">{children}</div>
@@ -69,11 +79,11 @@ function useGrow(ms = 1400) {
 export function IntroSlide({ all, cfg, period, progress }: Omit<SlideProps, "s">) {
   const multi = all.length > 1;
   return (
-    <Frame kind="intro" seed="intro" cfg={cfg} progress={progress}>
+    <Frame kind="intro" seed="intro" cfg={cfg} progress={progress} pattern={multi ? undefined : INTRO[all[0].platform]?.pattern}>
       <div className="mt-auto">
         <Rise className="mb-[4cqw] flex items-center gap-[2cqw] text-[4cqw] font-bold"><Chevrons size="5cqw" /> LORE · {period}</Rise>
         <Words className="display block text-[17cqw]" text={multi ? "Your digital life, as lore." : `Your ${all[0].platform === "custom" ? all[0].label : PLATFORMS[all[0].platform].label}, as lore.`} delay={0.2} />
-        <Rise delay={1} className="mt-[5cqw] max-w-[72cqw] text-[4.2cqw] leading-snug opacity-80">Every number ahead is counted from your own data. Nothing is estimated.</Rise>
+        <Rise delay={1} className="mt-[5cqw] max-w-[72cqw] text-[4.2cqw] leading-snug opacity-80">{!multi && INTRO[all[0].platform] ? `${INTRO[all[0].platform].line} ` : ""}Every number ahead is counted from your own data. Nothing is estimated.</Rise>
       </div>
     </Frame>
   );
@@ -133,7 +143,12 @@ export function PeakSlide({ s, cfg, period, progress }: SlideProps) {
 }
 
 export function TopSlide({ s, cfg, period, progress }: SlideProps) {
-  const rows = s.stats.topEntities;
+  const final = s.stats.topEntities;
+  const level = useLevel();
+  // the list first appears in reverse and then re-sorts into place, so the ranking is seen to resolve
+  const [settled, setSettled] = useState(level === "off");
+  useEffect(() => { if (level === "off") return; const t = setTimeout(() => setSettled(true), level === "calm" ? 600 : 1300); return () => clearTimeout(t); }, [level]);
+  const rows = settled ? final : [...final].reverse();
   const top = rows[0]?.value || 1;
   return (
     <Frame kind="top" seed={s.key + "o"} cfg={cfg} progress={progress}>
@@ -141,13 +156,13 @@ export function TopSlide({ s, cfg, period, progress }: SlideProps) {
       <Words className="display mt-[6cqw] block text-[12cqw]" text={`Your top ${PLATFORMS[s.platform].entityNoun}`} delay={0.1} />
       <ol className="mt-[6cqw] flex flex-col gap-[3.2cqw]">
         {rows.map((r, i) => (
-          <motion.li key={r.name} initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.4 + i * 0.12, duration: 0.6 }}>
+          <motion.li key={r.name} layout="position" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: settled ? 0 : 0.3 + i * 0.1, duration: 0.7, layout: { duration: 0.9, ease: [0.76, 0, 0.24, 1] } }}>
             <div className="flex items-baseline gap-[3cqw]">
-              <span className="display w-[9cqw] text-[8cqw]" style={{ color: "var(--rw-a)" }}>{i + 1}</span>
-              <span className={`min-w-0 flex-1 truncate font-bold ${i === 0 ? "text-[7.5cqw]" : "text-[5cqw]"}`}>{r.name}</span>
-              <span className="shrink-0 text-[3.4cqw] opacity-75">{fmtShort(r.value, s.unit)}</span>
+              <span className="display w-[9cqw] text-[8cqw]" style={{ color: "var(--rw-a)" }}>{final.indexOf(r) + 1}</span>
+              <span className={`min-w-0 flex-1 truncate font-bold ${final.indexOf(r) === 0 ? "text-[7.5cqw]" : "text-[5cqw]"}`}>{r.name}</span>
+              <Counter value={r.value} className="shrink-0 text-[3.4cqw] opacity-75" format={(n) => fmtShort(n, s.unit)} />
             </div>
-            <motion.div className="ml-[12cqw] mt-[1cqw] h-[1.2cqw] origin-left rounded-full" style={{ background: s.accent }} initial={{ scaleX: 0 }} animate={{ scaleX: r.value / top }} transition={{ delay: 0.6 + i * 0.12, duration: 0.9 }} />
+            <motion.div className="ml-[12cqw] mt-[1cqw] h-[1.2cqw] origin-left rounded-full" style={{ background: s.accent }} initial={{ scaleX: 0 }} animate={{ scaleX: r.value / top }} transition={{ delay: 0.6, duration: 0.9 }} />
           </motion.li>
         ))}
       </ol>
@@ -275,7 +290,44 @@ export function ArchetypeSlide({ s, cfg, period, progress }: SlideProps) {
   );
 }
 
+/** One square per day, a row per month (up to 12), brighter = busier. Rows appear top to bottom. */
+export function CalendarSlide({ s, cfg, period, progress }: SlideProps) {
+  const level = useLevel();
+  const daily = s.stats.extras.daily;
+  const byDay = new Map(daily);
+  const max = Math.max(...daily.map((d) => d[1]), 1);
+  const [ly, lm] = daily[daily.length - 1][0].split("-").map(Number);
+  const months = Array.from({ length: 12 }, (_, k) => { const t = new Date(Date.UTC(ly, lm - 1 - (11 - k), 1)); return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1 }; });
+  const first = `${months[0].y}-${String(months[0].m).padStart(2, "0")}`;
+  const shown = daily.filter((d) => d[0].slice(0, 7) >= first).length;
+  return (
+    <Frame kind="calendar" seed={s.key + "c"} cfg={cfg} progress={progress}>
+      <Kicker s={s} period={period} />
+      <Words className="display mt-[6cqw] block text-[12cqw]" text="Every day, at a glance" delay={0.1} />
+      <svg viewBox="0 0 35 12.4" className="mt-[10cqw] w-full" role="img" aria-label={`Calendar heatmap: active on ${shown} days across the last 12 months`}>
+        {months.map((mo, r) => {
+          const key = `${mo.y}-${String(mo.m).padStart(2, "0")}`, dim = new Date(Date.UTC(mo.y, mo.m, 0)).getUTCDate();
+          return (
+            <g key={key}>
+              <text x={0} y={r + 0.78} fontSize={0.8} fill="var(--rw-fg)" opacity={0.85}>{fmtMonth(key).split(" ")[0].slice(0, 3)}</text>
+              {Array.from({ length: dim }, (_, d) => {
+                const day = `${key}-${String(d + 1).padStart(2, "0")}`, v = byDay.get(day) ?? 0;
+                return <motion.rect key={day} x={3.6 + d} y={r + 0.06} width={0.88} height={0.88} rx={0.2} fill={v ? "var(--rw-a)" : "var(--rw-fg)"}
+                  initial={level === "off" ? false : { opacity: 0 }} animate={{ opacity: v ? 0.25 + 0.75 * Math.sqrt(v / max) : 0.1 }} transition={{ delay: 0.3 + r * 0.12 + d * 0.006, duration: 0.4 }} />;
+              })}
+            </g>
+          );
+        })}
+      </svg>
+      <Rise delay={1.8} className="mt-auto text-[4.4cqw] font-medium">
+        Active on {fmtNumber(shown)} days in the last 12 months. Busiest: {fmtDay(s.stats.peakDay!.day, { month: "long", day: "numeric" })}.
+      </Rise>
+    </Frame>
+  );
+}
+
 export function MilestonesSlide({ s, cfg, period, progress }: SlideProps) {
+  const level = useLevel();
   const ms = s.stats.milestones.slice(-5);
   return (
     <Frame kind="milestones" seed={s.key + "m"} cfg={cfg} progress={progress}>
@@ -283,10 +335,11 @@ export function MilestonesSlide({ s, cfg, period, progress }: SlideProps) {
       <Words className="display mt-[6cqw] block text-[14cqw]" text="Milestones" delay={0.1} />
       <ol className="relative mt-[8cqw] flex flex-col gap-[6cqw] border-l-[0.8cqw] border-[var(--rw-fg)] pl-[6cqw]">
         {ms.map((m, i) => (
-          <motion.li key={i} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 + i * 0.18, duration: 0.6 }} className="relative">
+          <motion.li key={i} initial={{ opacity: 0, y: 24, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ delay: 0.4 + i * 0.7, duration: 0.7 }} className="relative origin-left">
             <span className="absolute -left-[8.2cqw] top-[1cqw] size-[3.4cqw] rounded-full" style={{ background: "var(--rw-a)" }} />
+            {level !== "off" && <motion.span aria-hidden className="absolute -left-[8.2cqw] top-[1cqw] size-[3.4cqw] rounded-full border-[0.5cqw]" style={{ borderColor: "var(--rw-a)" }} initial={{ scale: 1, opacity: 0.9 }} animate={{ scale: 3.4, opacity: 0 }} transition={{ delay: 0.4 + i * 0.7, duration: 1 }} />}
             <div className="text-[3.6cqw] font-semibold opacity-75">{fmtDay(m.day, { month: "long", day: "numeric", year: "numeric" })}</div>
-            <div className="text-[6.2cqw] font-bold leading-tight">{m.label}</div>
+            <div className={`font-bold leading-tight ${i === ms.length - 1 ? "text-[8cqw]" : "text-[6.2cqw]"}`} style={i === ms.length - 1 ? { color: "var(--rw-a)" } : undefined}>{m.label}</div>
           </motion.li>
         ))}
       </ol>

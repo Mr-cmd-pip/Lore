@@ -6,7 +6,7 @@ import { hasHighlights } from "./highlights";
 import { PLATFORMS } from "./platforms";
 import type { PlatformId, Rec, UnitSpec } from "./types";
 
-export type SlideKind = "total" | "peak" | "top" | "highlights" | "streak" | "discover" | "evolution" | "archetype" | "milestones";
+export type SlideKind = "total" | "peak" | "top" | "highlights" | "streak" | "discover" | "evolution" | "calendar" | "archetype" | "milestones";
 export const KINDS: { id: SlideKind; label: string; reveals: string }[] = [
   { id: "total", label: "Total activity", reveals: "your overall total for the period" },
   { id: "peak", label: "Peak day, week & month", reveals: "the dates you were most active" },
@@ -15,6 +15,7 @@ export const KINDS: { id: SlideKind; label: string; reveals: string }[] = [
   { id: "streak", label: "Longest streak", reveals: "your longest run of consecutive active days" },
   { id: "discover", label: "Patterns", reveals: "your busiest hours and weekdays" },
   { id: "evolution", label: "Evolution", reveals: "your month-by-month activity" },
+  { id: "calendar", label: "Calendar heatmap", reveals: "which days of the last year you were active, and how much" },
   { id: "archetype", label: "Archetype", reveals: "the archetype label and the rule behind it" },
   { id: "milestones", label: "Milestones", reveals: "dates you crossed activity thresholds" },
 ];
@@ -115,6 +116,7 @@ export function buildSlides(cfg: RecapConfig, sources: SourceData[]): Slide[] {
   if (live.length > 1) out.push({ id: "overview", kind: "overview" });
   for (const s of live) for (const k of kinds) {
     if (k === "highlights" && !hasHighlights(s)) continue;
+    if (k === "calendar" && s.stats.extras.daily.length < 3) continue; // too sparse to draw
     if (k === "milestones" && s.stats.milestones.length < 2) continue; // nothing beyond "first activity" to show
     out.push({ id: `${s.key}:${k}`, kind: k, source: s.key });
   }
