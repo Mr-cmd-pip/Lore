@@ -40,7 +40,7 @@ export function highlights(s: SourceData): Section[] {
     const busiest = st.peakDay ? { k: "Busiest day", v: `${fmtShort(st.peakDay.value, u)} · ${fmtDay(st.peakDay.day, { month: "short", day: "numeric" })}` } : undefined;
     if (s.platform === "chatgpt") {
       out.push(record("prompt"));
-      out.push({ title: "Conversations", rows: [{ k: "Chats you wrote in", v: fmtNumber(st.distinctEntities) }, { k: "Prompts per chat", v: (st.events / st.distinctEntities).toFixed(1) }, { k: "Longest chat", v: `${fmtNumber(top[0].count)} prompts` }, ...(busiest ? [busiest] : [])], note: "Counts only. Chat titles and text aren't shown here." });
+      out.push({ title: "Conversations", rows: [{ k: "Chats you wrote in", v: fmtNumber(st.distinctEntities) }, { k: "Prompts per chat", v: (st.events / st.distinctEntities).toFixed(1) }, { k: "Longest chat", v: `${fmtNumber(top[0].count)} prompts` }, ...(busiest ? [busiest] : [])], note: "Counts only. Message text is never read or stored." });
     } else if (s.platform === "youtube") {
       out.push({ title: "Channels", rows: [{ k: "Channels watched", v: fmtNumber(st.distinctEntities) }, { k: `Most watched: ${top[0].name}`, v: `${fmtNumber(top[0].count)} videos` }, ...(busiest ? [busiest] : [])], note: "Videos watched; YouTube's history has no watch time." });
     } else if (s.platform === "netflix") {

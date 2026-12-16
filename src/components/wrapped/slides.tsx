@@ -9,7 +9,8 @@ import { PALETTES, type RecapConfig, type SlideKind, type SourceData } from "@/l
 import { PLATFORMS } from "@/lib/platforms";
 import type { PlatformId } from "@/lib/types";
 import { hasMotif, Motif } from "./motifs";
-import { Counter, FrameBoxCtx, MorphShape, Pattern, Rise, useLevel, useTr, Words, type Variant } from "./motion";
+import { ArchetypeMark } from "./ArchetypeMark";
+import { Counter, FrameBoxCtx, Pattern, Rise, useLevel, useTr, Words, type Variant } from "./motion";
 
 export function Stage({ cfg, children, className = "", style }: { cfg: RecapConfig; children: ReactNode; className?: string; style?: CSSProperties }) {
   const p = PALETTES[cfg.palette];
@@ -354,7 +355,7 @@ export function ArchetypeSlide({ s, cfg, period, progress }: SlideProps) {
   return (
     <Frame kind="archetype" seed={s.key + "a"} cfg={cfg} progress={progress}>
       <Kicker s={s} period={period} />
-      <div className="mx-auto mt-[8cqw] size-[42cqw]"><MorphShape id={a.id} color="var(--rw-a)" /></div>
+      <div className="mx-auto mt-[8cqw] size-[42cqw]"><ArchetypeMark id={a.id} /></div>
       <Rise delay={0.2} className="mt-[6cqw] text-[4.6cqw] font-semibold">Your archetype</Rise>
       <Words className="display block text-[16cqw]" text={a.name} delay={0.3} />
       <Rise delay={0.9} className="mt-[3cqw] text-[4.2cqw] leading-snug">{a.why}</Rise>
@@ -380,7 +381,7 @@ export function DistanceSlide({ s, cfg, period, progress }: SlideProps) {
       <Words className="display mt-[6cqw] block text-[12cqw]" text="How far you went" delay={0.1} />
       <div className="mt-[10cqw] flex items-baseline gap-[2cqw]"><Counter value={Math.round(d.totalM / 100) / 10} format={(n) => fmtNumber(n)} className="display text-[22cqw]" style={{ color: "var(--rw-a)" }} /><span className="text-[7cqw] font-bold">km</span></div>
       <Rise delay={0.9} className="text-[4cqw] opacity-80">{fmtMiles(d.totalM)} · average {fmtKm(d.avgM)} per activity</Rise>
-      <ol className="mt-[8cqw] flex flex-col gap-[4cqw]">
+      <ol className="mt-[6cqw] flex flex-col gap-[3.4cqw]">
         {types.slice(0, 4).map((t, i) => (
           <li key={t.type}>
             <div className="flex items-baseline justify-between gap-[3cqw]"><span className="truncate text-[5cqw] font-bold">{t.type}</span><span className="shrink-0 text-[3.8cqw]">{fmtKm(t.distM!)}{t.speed ? ` · ${(t.speed.mps * 3.6).toFixed(1)} km/h` : ""}</span></div>
@@ -388,7 +389,7 @@ export function DistanceSlide({ s, cfg, period, progress }: SlideProps) {
           </li>
         ))}
       </ol>
-      <Rise delay={1.4} className="mt-auto text-[3.6cqw] leading-snug opacity-85">
+      <Rise delay={1.4} className="mt-auto pt-[5cqw] text-[3.6cqw] leading-snug opacity-85">
         Longest: {fmtKm(d.longest.m)} ({d.longest.type}, {fmtDay(d.longest.day, { month: "short", day: "numeric" })}).{partial ? ` Distance is recorded for ${fmtNumber(d.n)} of ${fmtNumber(x.activities)} activities; totals cover those only.` : ""} Speeds use moving time and are per activity type.
       </Rise>
     </Frame>
