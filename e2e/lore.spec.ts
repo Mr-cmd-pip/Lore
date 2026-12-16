@@ -275,6 +275,8 @@ test("Loreprint is deterministic and downloads a PNG", async ({ page }) => {
 test("video export records a real file with progress and honest format @video", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/wrapped/demo");
+  // Playwright's Linux WebKit build ships without MediaRecorder; the app then (correctly) says video isn't available, covered by the test below.
+  test.skip(await page.evaluate(() => typeof MediaRecorder === "undefined"), "this browser build has no MediaRecorder");
   const bar = page.getByRole("progressbar").first();
   const total = Number(await bar.getAttribute("aria-valuemax"));
   for (let i = 1; i < total; i++) await page.keyboard.press("ArrowRight");
@@ -324,10 +326,12 @@ test("video export can be cancelled, and unsupported browsers get a clear messag
   await page.getByRole("button", { name: "Export…" }).click();
   const dlg = page.getByRole("dialog", { name: "Export" });
   await dlg.getByRole("tab", { name: "Video" }).click();
-  await dlg.getByRole("button", { name: "Record video" }).click();
-  await dlg.getByRole("button", { name: "Cancel" }).click();
-  await expect(dlg.getByRole("button", { name: "Record video" })).toBeVisible();
-  await expect(dlg.getByRole("link", { name: /Download/ })).toHaveCount(0);
+  if (!(await page.evaluate(() => typeof MediaRecorder === "undefined"))) { // Linux WebKit has none: only the unsupported path below applies
+    await dlg.getByRole("button", { name: "Record video" }).click();
+    await dlg.getByRole("button", { name: "Cancel" }).click();
+    await expect(dlg.getByRole("button", { name: "Record video" })).toBeVisible();
+    await expect(dlg.getByRole("link", { name: /Download/ })).toHaveCount(0);
+  }
   await dlg.getByRole("button", { name: "Close" }).click();
   await page.addInitScript(() => { Object.defineProperty(window, "MediaRecorder", { value: undefined }); });
   await page.reload();
