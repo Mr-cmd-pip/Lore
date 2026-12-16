@@ -3,7 +3,7 @@ import { cloudAllowed, mayUpload } from "../cloud/config";
 import { describeSnapshot, pushRecaps, snapshotOf, syncableSources, type CloudClient } from "../cloud/sync";
 import { demoConfig, buildSource, newConfig } from "../recap";
 import { demoRecords } from "../demo";
-import { __resetRateLimit, rateLimit, safeNext, sameOrigin } from "../security";
+import { __resetRateLimit, memoryStore, rateLimit, rateLimitWith, safeNext, sameOrigin, type RateStore } from "../security";
 
 const fakeClient = () => {
   const calls: unknown[] = [];
@@ -87,6 +87,12 @@ describe("security helpers", () => {
       expect(rateLimit("k", 3, 1000, 4)).toBe(false);
       expect(rateLimit("other", 3, 1000, 4)).toBe(true);
       expect(rateLimit("k", 3, 1000, 2000)).toBe(true);
+    });
+    it("rateLimitWith enforces the same limit through any RateStore, including a shared one", async () => {
+      expect(await Promise.all([1, 2, 3, 4].map(() => rateLimitWith(memoryStore, "m", 3, 1000)))).toEqual([true, true, true, false]);
+      const shared = new Map<string, number>(); // stands in for Redis INCR
+      const redisLike: RateStore = { hit: async (k) => { shared.set(k, (shared.get(k) ?? 0) + 1); return shared.get(k)!; } };
+      expect([await rateLimitWith(redisLike, "x", 1, 1000), await rateLimitWith(redisLike, "x", 1, 1000)]).toEqual([true, false]);
     });
   });
 });

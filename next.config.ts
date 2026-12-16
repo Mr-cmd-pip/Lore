@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).host : "";
 const prod = process.env.NODE_ENV === "production";
 
-// shortcut: 'unsafe-inline' scripts because Next injects inline bootstrap scripts and our theme script runs before hydration; move to nonce-based CSP via the proxy when hardening further.
+// shortcut: 'unsafe-inline' scripts. A nonce CSP (Next's proxy + 'strict-dynamic') forces every page to render per request, which would end static prerendering of this local-first app; hashes can't work because Next's bootstrap scripts change each build. Mitigations: no user HTML is ever rendered, object-src/base-uri/form-action/frame-ancestors are locked, connect-src is allow-listed. Revisit if pages ever render user-supplied markup.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${prod ? "" : " 'unsafe-eval'"}`,

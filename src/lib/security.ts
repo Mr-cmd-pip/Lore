@@ -22,3 +22,9 @@ export function rateLimit(key: string, limit: number, windowMs: number, now = Da
   return true;
 }
 export const __resetRateLimit = () => hits.clear();
+
+/** A shared counter for strict global limits (e.g. Upstash/Redis INCR + EXPIRE): `hit` records one request and returns how many fell in the window, this one included. */
+export interface RateStore { hit(key: string, windowMs: number, now?: number): Promise<number> }
+export const memoryStore: RateStore = { hit: async (key, windowMs, now = Date.now()) => { const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs); recent.push(now); hits.set(key, recent); return recent.length; } };
+/** Same contract as rateLimit, but backed by any RateStore. Routes still use the in-memory rateLimit until a shared store is configured; swapping is a one-line change per route. */
+export async function rateLimitWith(store: RateStore, key: string, limit: number, windowMs: number): Promise<boolean> { return (await store.hit(key, windowMs)) <= limit; }

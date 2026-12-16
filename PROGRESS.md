@@ -95,3 +95,13 @@ Resume point for future sessions. Update at the end of every milestone.
 - highlights for ChatGPT (counts only, no titles), YouTube, Netflix, Letterboxd, Strava.
 - New `calendar` slide (12 months × days heatmap); per-platform intro line + pattern; ranking that re-sorts into place with counting values; milestone reveals with ring bursts and an emphasised latest; `MorphBackdrop` behind the viewer that morphs per slide (static when motion is off).
 - Not done: backdrop is viewer-only (video/PNG exports don't include it); Strava highlights omit distance/elevation (parser reads time only).
+
+## Release-candidate pass (2026-12-16)
+- **Visual QA**: `qa/visual.mjs` sweep (10 targets × 6 viewports) fixed summary-card overflow (≥3 sources), intro title contrast, long peak dates, ChatGPT footer, highlights scaling, Life chapter crowding; 37 Chromium baselines in `e2e/visual.spec.ts-snapshots/` (`--project=visual`).
+- **Motion**: `useTr()` makes raw `motion.*` transitions respect the motion level, fixing mid-animation bars in PNGs/reduced motion.
+- **Strava**: distance/elevation/elapsed/speed with unit proof; plain single `Distance` stays unavailable with a warning.
+- **Rendering**: one `SlideBody`/`ExportFrame`/`backdrop.ts` shared by viewer and exports. **Export Studio** replaces the old video dialog (ratios, 4K, selection, theme, background, progress, cancel, estimates).
+- **Life Lore 2.0, Loreprint 2.0, Lore Identity 2.0, Timeline, Lore vs. Lore, guided import**: see REPORT.md table for commits; `/identity` is a new nav entry.
+- **Parser/import improvements**: `importDiag.ts` (coverage, processed/duplicate/skipped, unlocked stats, unsupported fields, unused files), cancellable worker (`cancelImports`).
+- **Security/perf**: CSP nonce decision documented in `next.config.ts`; `RateStore`; measurements in REPORT.md.
+- **Blockers**: real Spotify/Discord exports (user waiting on the services), live Supabase/OAuth credentials. Neither blocked the work above.
