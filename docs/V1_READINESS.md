@@ -17,4 +17,4 @@ v1.0 is a **local-first** release. Cloud (Supabase, OAuth, sharing) is explicitl
 
 **Assessment: not ready for v1.0.** Hard blockers: criteria 8 and 9 (need real devices and real testers), and the real-export gap for seven importers (acceptable as Experimental, but each tester report moves one toward verified). Nothing in the codebase is known to block v1.0 on its own.
 
-**Do not publish v1.0 or remove deployment protection without explicit approval.**
+**Do not publish v1.0 without explicit approval.** (Production deployment protection was removed on 2026-12-16 with the owner's approval; previews remain protected.)

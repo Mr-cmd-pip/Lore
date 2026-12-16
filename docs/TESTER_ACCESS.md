@@ -1,5 +1,7 @@
 # Beta tester access (Vercel Hobby plan)
 
+> **Update 2026-12-16:** production is now public (see `docs/DEPLOY.md`), so testers need no link. The options below apply only if protection is turned back on (`"deploymentType":"all"`).
+
 **Current setup:** project `lore` on the *Hobby* plan, Deployment Protection = Vercel Authentication on **all deployments**, no password protection, no bypass secrets. A visitor who is not signed in to a Vercel account that the project allows gets a redirect to Vercel sign-in.
 
 **Problem:** Vercel Authentication admits members of the owning team. A Hobby team is a personal, single-user team, so (as far as I can establish; confirm in Settings → Members) there are no seats to give testers a non-admin role. I have **not** added anyone, and testers must never be made administrators.

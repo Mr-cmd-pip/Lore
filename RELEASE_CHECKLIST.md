@@ -70,3 +70,7 @@ Controlled private beta. Status as of 2026-12-16. Every checked box was run in t
 - CSP keeps `'unsafe-inline'` for scripts; rate limits are per instance unless Upstash is configured (`docs/SECURITY.md`).
 - Identity labels describe data patterns, not people; under 20 events the card is neutral.
 - Demo recap on a slow simulated mobile network scores Lighthouse performance 85 (`docs/PERFORMANCE.md`).
+
+## Deployment protection change (2026-12-16, owner-approved)
+Vercel Authentication changed from "all deployments" to **preview deployments only**: production (`lore-teal.vercel.app`, `lore-ghost-of-deadlines-past.vercel.app`) is now **public**; previews (for example Dependabot branches) stay behind sign-in. Done with `PATCH /v9/projects/{id}` `{"ssoProtection":{"deploymentType":"preview"}}`; to restore full protection set `"deploymentType":"all"`. After the change, unauthenticated requests to both aliases and `/wrapped/demo` answer 200; `qa/privacy.mjs` (13 checks) and `qa/sample-e2e.mjs` (14 checks, all eight fictional sample files) passed against the live URL with no bypass secret. Cloud features remain off (no Supabase/OAuth variables), so the public site stores nothing server-side. The site is described as a **public beta**; robots.txt allows indexing.
+
