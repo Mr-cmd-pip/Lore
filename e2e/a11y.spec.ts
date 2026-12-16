@@ -7,8 +7,10 @@ for (const theme of ["light", "dark"] as const) {
   for (const path of PAGES) {
     test(`a11y ${theme} ${path}`, async ({ page }) => {
       await page.addInitScript((t) => localStorage.setItem("rw-theme", t), theme);
+      // Entrance animations (landing buttons fade in at 1.1 s) made axe sample mid-fade colours on slow CI runners; settled colours are what users read.
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto(path);
-      await page.waitForTimeout(1200);
+      await page.waitForTimeout(600);
       const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
       expect(r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
     });
