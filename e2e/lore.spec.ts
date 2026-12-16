@@ -645,3 +645,17 @@ test("native export layouts: every slide in every ratio keeps its text inside th
   }
   expect(problems, problems.join("\n")).toEqual([]);
 });
+
+test("help page: features carry honest status, cloud is off, and the report preview contains no record data", async ({ page }) => {
+  await importSpotify(page);
+  await page.getByRole("button", { name: /Import 60 records/ }).click();
+  await page.goto("/help");
+  await expect(page.getByRole("heading", { name: "Help & feedback" })).toBeVisible();
+  await expect(page.getByText("Accounts, sync and public share links", { exact: false }).first()).toBeVisible();
+  const preview = page.getByLabel("Report preview");
+  await expect(preview).toContainText("Datasets: spotify ×1 (60 records)");
+  await page.getByLabel(/Describe it/).fill("looks off");
+  const text = (await preview.textContent()) ?? "";
+  expect(text).toContain("looks off");
+  expect(text).not.toMatch(/\.json|\.csv|\.zip/i); // no file names
+});

@@ -14,6 +14,7 @@ const NAV = [
   { href: "/compare", label: "Lore vs. Lore", icon: "spark", hint: "Compare two periods" },
   { href: "/identity", label: "Lore Identity", icon: "spark", hint: "Your pattern labels, with the rules" },
   { href: "/loreprint", label: "Loreprint", icon: "spark", hint: "Generative art from your data" },
+  { href: "/help", label: "Help & feedback", icon: "spark", hint: "Guides, status, report a problem" },
   { href: "/settings", label: "Settings", icon: "gear", hint: "Privacy and deletion" },
 ] as const;
 
