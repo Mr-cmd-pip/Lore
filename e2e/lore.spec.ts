@@ -490,3 +490,19 @@ test("Loreprint 2.0: six styles differ, ratio changes the PNG, SVG export carrie
   expect(svg).toContain("<title>My 2026</title>");
   expect(svg).not.toMatch(/Velvet Static|demo|Spotify|GitHub|<metadata|<desc|data-/i);
 });
+
+test("Lore Identity: cards with visible rules, per-card PNG at 2160×2700", async ({ page }) => {
+  await page.goto("/identity");
+  await expect(page.getByRole("heading", { name: "Lore Identity", exact: true })).toBeVisible();
+  const cards = page.getByRole("img", { name: /Lore Identity card/ });
+  await expect(cards.first()).toBeVisible();
+  expect(await cards.count()).toBe(3);
+  await page.getByText("How this was decided").first().click();
+  await expect(page.getByText(/threshold|rule|activity on 80%|or more/i).first()).toBeVisible();
+  const dl = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download card (PNG)" }).first().click();
+  const d = await dl;
+  expect(d.suggestedFilename()).toMatch(/^lore-identity-spotify-[a-z-]+\.png$/);
+  const buf = (await import("node:fs")).readFileSync((await d.path())!);
+  expect([buf.readUInt32BE(16), buf.readUInt32BE(20)]).toEqual([2160, 2700]);
+});

@@ -12,6 +12,7 @@ const NAV = [
   { href: "/studio", label: "Wrapped studio", icon: "spark", hint: "Build and style a recap" },
   { href: "/life", label: "Life Lore", icon: "spark", hint: "All platforms, timeline, identity" },
   { href: "/compare", label: "Lore vs. Lore", icon: "spark", hint: "Compare two periods" },
+  { href: "/identity", label: "Lore Identity", icon: "spark", hint: "Your pattern labels, with the rules" },
   { href: "/loreprint", label: "Loreprint", icon: "spark", hint: "Generative art from your data" },
   { href: "/settings", label: "Settings", icon: "gear", hint: "Privacy and deletion" },
 ] as const;
