@@ -1,6 +1,16 @@
 {
   "name": "lore",
   "version": "0.9.0-beta.1",
+  "license": "MIT",
+  "author": "Matthew Rimar Martus",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mr-cmd-pip/Lore.git"
+  },
+  "homepage": "https://github.com/Mr-cmd-pip/Lore",
+  "bugs": {
+    "url": "https://github.com/Mr-cmd-pip/Lore/issues"
+  },
   "private": true,
   "scripts": {
     "dev": "next dev",
