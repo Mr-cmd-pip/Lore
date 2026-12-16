@@ -183,20 +183,21 @@ test("login page explains itself and keeps guest mode one click away", async ({ 
   await expect(page).toHaveURL(/\/dashboard/);
 });
 
-test("guest mode makes no Supabase requests while importing", async ({ page }) => {
+test("guest mode makes no Supabase requests while importing", async ({ page, baseURL }) => {
   const hosts: string[] = [];
   page.on("request", (r) => hosts.push(new URL(r.url()).host));
   await importSpotify(page);
   await page.getByRole("button", { name: /Import 60 records/ }).click();
-  expect(hosts.filter((h) => h && !/localhost/.test(h))).toEqual([]); // data:/blob: URLs have no host
+  expect(hosts.filter((h) => h && h !== new URL(baseURL!).host)).toEqual([]); // only the app's own origin // data:/blob: URLs have no host
 });
 
-test("callback and delete routes fail closed when accounts aren't configured", async ({ request }) => {
+test("callback and delete routes fail closed when accounts aren't configured", async ({ request, baseURL }) => {
+  const own = new URL(baseURL!).origin;
   expect((await request.get("/auth/callback?code=x", { maxRedirects: 0 })).status()).toBe(307);
-  const del = await request.post("/api/account/delete", { headers: { origin: "http://localhost:3100" } });
+  const del = await request.post("/api/account/delete", { headers: { origin: own } });
   expect(del.status()).toBe(501);
   expect((await request.get("/api/integrations/github/start", { maxRedirects: 0 })).status()).toBe(501);
-  expect((await request.post("/api/integrations/github/sync", { headers: { origin: "http://localhost:3100" } })).status()).toBe(501);
+  expect((await request.post("/api/integrations/github/sync", { headers: { origin: own } })).status()).toBe(501);
   expect((await request.post("/api/integrations/github/sync", { headers: { origin: "https://evil.example" } })).status()).toBe(403);
 });
 

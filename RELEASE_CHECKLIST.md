@@ -16,7 +16,11 @@ Controlled private beta. Status as of 2026-12-16. Every checked box was run in t
 - [x] MIT license + third-party notices; GitHub: private vulnerability reporting, secret scanning, push protection, Dependabot alerts and security updates verified **enabled** via the API; `main` protected (no force-push/deletion, 7 required CI checks, admin may push directly); workflow token read-only
 - [x] Vercel project `lore` created, linked to the GitHub repo, `NEXT_PUBLIC_LORE_CHANNEL=beta`, no backend variables; Deployment Protection set to **all deployments**; unauthenticated requests to both production aliases and `/api/*` return 302 to Vercel sign-in (checked with curl)
 - [x] Local production build: all-page console/hydration test, `qa/privacy.mjs` (no markers in any request, same-origin only, persistence, delete-all empties IndexedDB, report excludes personal data, disabled endpoints answer 501/403)
-- [ ] **Live smoke tests against the protected Vercel URL: NOT DONE.** Creating a protection-bypass credential was not permitted in this session. Run `BASE_URL=… VERCEL_BYPASS=… npx playwright test --project=desktop` and `BASE=… VERCEL_BYPASS=… node qa/privacy.mjs` yourself, or sign in to Vercel in a browser and test manually. Until then production results are **localhost-only**.
+- [x] **Live tests against the protected Vercel deployment (commit c79a82c, `https://lore-teal.vercel.app`), 2026-12-16**, using a temporary automation-bypass secret that was revoked afterwards (API shows 0 bypass entries; unauthenticated requests return 302):
+  - `qa/privacy.mjs`: all checks passed, no markers in any request, same-origin only, 0 console errors.
+  - Full Playwright suite (desktop, mobile, Firefox, WebKit; 4 workers): 206 passed, 8 failed. Two failures were tests hard-coded to localhost (fixed, test-only); six were Firefox a11y runs timing out under remote latency and load. All eight passed on re-run. Serial video (Chromium, Firefox): 2 passed. This includes PNG ratios, PDF, video, Loreprint, Identity and Life Lore exports, console/hydration, 404, a11y light/dark and reduced motion.
+  - Headers (CSP, HSTS, X-Frame-Options, nosniff, referrer, permissions, COOP), 404 page, robots, sitemap (incl. /terms) and OG image verified with curl.
+  - Not done live: WebKit video (Linux/macOS WebKit differences), visual baselines (Linux CI only), real devices.
 - [ ] Physical-device testing (`docs/DEVICE_TESTING.md`)
 - [ ] Real exports (none in `private-data/`)
 
