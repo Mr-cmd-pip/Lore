@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0-beta.2: first deployed beta (protected Vercel deployment)
+
+Fixes found while preparing deployment; no new product features. `v0.9.0-beta.1` is untouched.
+
+### Fixed
+- `/help` produced a React hydration mismatch (browser facts were read during render). A new e2e now fails on any console error or hydration error across all pages.
+- Help text and privacy page wrongly said ChatGPT conversation titles are never stored. They are stored **locally** (used for "top chats"); message text is never read or stored. A marker-string network and storage check (`qa/privacy.mjs`) found it.
+- Axe scan, Firefox/WebKit CI differences and two e2e race conditions (see git history).
+
+### Added
+- MIT license, `THIRD_PARTY_NOTICES.md` (dependencies, fonts, GSAP terms), package metadata.
+- `/terms` page, `BETA_TESTING.md` (with feedback questionnaire), `docs/DEVICE_TESTING.md` (physical-device plan, not yet performed), `docs/CASE_STUDY.md`.
+- The Playwright suite can target a deployed URL (`BASE_URL`, optional `VERCEL_BYPASS`); `qa/privacy.mjs`.
+- Dependabot, read-only CI token, protected `main`, private vulnerability reporting.
+
 ## 0.9.0-beta.1 — release candidate (not tagged until the final checks are recorded in RELEASE_CHECKLIST.md)
 
 First controlled private beta. No new product features; stability, accuracy, privacy and deployment readiness.
