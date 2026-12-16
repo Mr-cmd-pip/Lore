@@ -67,6 +67,6 @@ jobs:
         run: |
           if ls e2e/visual.spec.ts-snapshots/*-linux.png >/dev/null 2>&1; then npx playwright test --project=visual
           else echo "::warning::No Linux visual baselines are committed yet. Run this workflow manually with update_baselines=true, review the artifact, and commit it."; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ github.event.inputs.update_baselines == 'true' }}
         with: { name: linux-visual-baselines, path: e2e/visual.spec.ts-snapshots/*-linux.png }
