@@ -9,12 +9,12 @@ import { Icon, Logo, ThemeToggle } from "./ui";
 const NAV = [
   { href: "/dashboard", label: "Overview", icon: "home", hint: "Your data and recaps" },
   { href: "/import", label: "Import studio", icon: "upload", hint: "Upload, preview, manage" },
-  { href: "/studio", label: "Wrapped studio", icon: "wand", hint: "Build and style a recap" },
-  { href: "/life", label: "Life Lore", icon: "book", hint: "All platforms, timeline, identity" },
-  { href: "/compare", label: "Lore vs. Lore", icon: "split", hint: "Compare two periods" },
-  { href: "/identity", label: "Lore Identity", icon: "card", hint: "Your pattern labels, with the rules" },
-  { href: "/loreprint", label: "Loreprint", icon: "print", hint: "Generative art from your data" },
-  { href: "/help", label: "Help & feedback", icon: "help", hint: "Guides, status, report a problem" },
+  { href: "/studio", label: "Wrapped studio", icon: "spark", hint: "Build and style a recap" },
+  { href: "/life", label: "Life Lore", icon: "spark", hint: "All platforms, timeline, identity" },
+  { href: "/compare", label: "Lore vs. Lore", icon: "spark", hint: "Compare two periods" },
+  { href: "/identity", label: "Lore Identity", icon: "spark", hint: "Your pattern labels, with the rules" },
+  { href: "/loreprint", label: "Loreprint", icon: "spark", hint: "Generative art from your data" },
+  { href: "/help", label: "Help & feedback", icon: "spark", hint: "Guides, status, report a problem" },
   { href: "/settings", label: "Settings", icon: "gear", hint: "Privacy and deletion" },
 ] as const;
 
@@ -23,17 +23,28 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { recaps } = useStore();
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
+      {/* tier 1: icon rail */}
+      <nav aria-label="Primary" className="hidden w-16 shrink-0 flex-col items-center gap-2 border-r border-line bg-surface py-4 md:flex">
+        <Link href="/" aria-label="Lore home" className="mb-4 grid size-10 place-items-center rounded-xl bg-accent text-on-accent"><Logo className="size-5" /></Link>
+        {NAV.map((n) => (
+          <Link key={n.href} href={n.href} aria-label={n.label} aria-current={path === n.href ? "page" : undefined}
+            className={`grid size-10 place-items-center rounded-xl transition-colors ${path === n.href ? "bg-raise text-fg" : "text-muted hover:text-fg"}`}>
+            <Icon name={n.icon} />
+          </Link>
+        ))}
+      </nav>
+      {/* tier 2: context panel */}
       <aside className="hidden w-64 shrink-0 flex-col gap-6 border-r border-line p-5 md:flex">
-        <Link href="/" aria-label="Lore home" className="flex items-center gap-2 text-lg font-semibold tracking-tight"><Logo className="size-5 text-accent" />Lore</Link>
-        <ul className="flex flex-col gap-0.5">
+        <div className="text-lg font-bold tracking-tight">Lore</div>
+        <ul className="flex flex-col gap-1">
           {NAV.map((n) => (
             <li key={n.href}>
-              <Link href={n.href} aria-current={path === n.href ? "page" : undefined} className={`flex h-9 items-center gap-2.5 rounded-lg px-3 text-sm font-medium transition-colors ${path === n.href ? "bg-raise text-fg" : "text-muted hover:text-fg"}`}><Icon name={n.icon} className="size-4" />{n.label}</Link>
+              <Link href={n.href} aria-current={path === n.href ? "page" : undefined} className={`block rounded-lg px-3 py-2 text-sm font-medium ${path === n.href ? "bg-raise" : "text-muted hover:text-fg"}`}>{n.label}</Link>
             </li>
           ))}
         </ul>
         <div>
-          <div className="label mb-2 px-3">Saved recaps</div>
+          <div className="label mb-2 px-3 uppercase tracking-wider">Saved recaps</div>
           <ul className="flex flex-col gap-1">
             {recaps.slice(0, 6).map((r) => (
               <li key={r.id}><Link href={`/wrapped/${r.id}`} className="block truncate rounded-lg px-3 py-1.5 text-sm text-muted hover:text-fg">{r.name || resolvePeriod(r.period).label}</Link></li>

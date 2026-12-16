@@ -24,21 +24,21 @@ export default function Landing() {
     <LevelCtx.Provider value={level}>
       <div className="min-h-dvh">
         <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-5 py-4 md:px-10">
-          <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight"><Logo className="size-6" />Lore</Link>
+          <Link href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-tight"><Logo className="size-6" />Lore</Link>
           <nav className="flex items-center gap-1 text-sm font-medium" aria-label="Main">
             <a href="#sample" className="hidden rounded-lg px-3 py-2 hover:bg-raise sm:block">Sample</a>
             <a href="#privacy" className="hidden rounded-lg px-3 py-2 hover:bg-raise sm:block">Privacy</a>
             <ThemeToggle />
-            <Link href="/dashboard" className="btn ml-1">Open app</Link>
+            <Link href="/dashboard" className="btn btn-primary ml-1">Open app</Link>
           </nav>
         </header>
 
         <section className="relative flex min-h-[100dvh] items-end overflow-hidden px-5 pb-16 pt-28 md:px-10"
           style={{ "--rw-bg": "var(--bg)", "--rw-fg": "var(--fg)", "--rw-a": "var(--accent)", "--rw-b": "#ff4fa3", "--rw-c": "#6c5cff" } as CSSProperties}>
-          <div className="absolute inset-y-0 right-0 w-full opacity-50 md:w-3/5"><Pattern variant="rings" seed="hero" progress={progress} /></div>
+          <div className="absolute inset-0 opacity-70"><Pattern variant="rings" seed="hero" progress={progress} /></div>
           <div className="relative z-10 max-w-5xl">
-            <Rise className="mb-6 flex items-center gap-3 text-base font-medium text-muted"><Logo className="size-5 text-accent" />Every moment adds to your story.</Rise>
-            <h1><Words className="display hero-title block text-[clamp(3.5rem,11vw,10rem)]" text="Your year, as lore." delay={0.1} /></h1>
+            <Rise className="mb-6 flex items-center gap-3 text-sm font-semibold uppercase tracking-widest text-muted"><Logo className="size-5" />Every moment adds to your story.</Rise>
+            <h1><Words className="display block text-[clamp(3.5rem,11vw,10rem)]" text="Your year, as lore." delay={0.1} /></h1>
             <Rise delay={0.9} className="mt-10 max-w-xl text-lg text-muted md:text-xl">Turn the Spotify, Discord and GitHub data you already own into a recap worth sharing. Counted from your files, parsed on your device, never invented.</Rise>
             <Rise delay={1.1} className="mt-8 flex flex-wrap gap-3">
               <Link href="/wrapped/demo" className="btn btn-primary h-12 px-6 text-base">Watch the demo recap</Link>

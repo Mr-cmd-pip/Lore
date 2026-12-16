@@ -48,7 +48,3 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-grotesk)
   .print-sheet [data-noexport] { display: none; }
   .print-sheet * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }
-
-/* Landing headline only: recap slides keep the heavier display style. */
-.hero-title { font-weight: 700; letter-spacing: -0.035em; }
-.hero-title > span { margin-right: .07em; }
