@@ -10,7 +10,19 @@ import { ExportFrame } from "./SlideView";
 import { frameAt, videoSupport } from "./video";
 
 type Tab = "image" | "video" | "pdf";
-type Phase = { name: "idle" } | { name: "work"; label: string; p: number } | { name: "done"; url: string; file: string; size: number } | { name: "error"; msg: string };
+type Phase = { name: "idle" } | { name: "work"; label: string; p: number } | { name: "done"; url: string; file: string; size: number; warn?: string } | { name: "error"; msg: string };
+const FPS = 30;
+
+/** Real duration of a recorded file in seconds (MediaRecorder files often lack a duration header, so seek past the end to learn it), or undefined if the browser can't tell. */
+async function recordedSeconds(url: string): Promise<number | undefined> {
+  const v = document.createElement("video");
+  v.muted = true; v.preload = "metadata"; v.src = url;
+  try {
+    await new Promise<void>((ok, bad) => { v.onloadedmetadata = () => ok(); v.onerror = () => bad(new Error("load")); setTimeout(() => bad(new Error("timeout")), 8000); });
+    if (!Number.isFinite(v.duration)) await new Promise<void>((ok, bad) => { v.ondurationchange = () => { if (Number.isFinite(v.duration)) ok(); }; v.currentTime = 1e7; setTimeout(() => bad(new Error("timeout")), 8000); });
+    return v.duration;
+  } catch { return undefined; } finally { v.removeAttribute("src"); v.load(); }
+}
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function Sel({ label, value, onChange, busy, children }: { label: string; value: string; onChange: (v: string) => void; busy: boolean; children: React.ReactNode }) {
   return <label className="grid gap-1"><span>{label}</span><select className="rounded-lg bg-[#26262b] p-2" value={value} disabled={busy} onChange={(e) => onChange(e.target.value)}>{children}</select></label>;
@@ -93,7 +105,7 @@ export function ExportStudio({ cfg, slides, live, period, kinds, startIndex, onC
     canvas.width = dims.w; canvas.height = dims.h;
     const ctx = canvas.getContext("2d")!;
     const pal = PALETTES[palette];
-    const rec = new MediaRecorder(canvas.captureStream(30), { mimeType: support.mime, videoBitsPerSecond: q.bps });
+    const rec = new MediaRecorder(canvas.captureStream(FPS), { mimeType: support.mime, videoBitsPerSecond: q.bps });
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     const stopped = new Promise<void>((ok) => { rec.onstop = () => ok(); });
@@ -101,9 +113,14 @@ export function ExportStudio({ cfg, slides, live, period, kinds, startIndex, onC
     rec.start(1000);
     const t0 = performance.now();
     await new Promise<void>((ok) => {
+      let last = -Infinity;
       const tick = () => {
         if (cancelled.current) return ok();
-        const t = (performance.now() - t0) / 1000, fr = frameAt(t, idx.length, sec);
+        const now = performance.now();
+        // The stream samples at FPS; drawing (and re-rendering progress) faster only steals CPU from the encoder.
+        if (now - last < 1000 / FPS - 2) { requestAnimationFrame(tick); return; }
+        last = now;
+        const t = (now - t0) / 1000, fr = frameAt(t, idx.length, sec);
         ctx.globalAlpha = 1; ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, dims.w, dims.h);
         if (backdrop) {
           const a = backdropBlobs(idx[fr.index]), b = fr.index + 1 < idx.length ? backdropBlobs(idx[fr.index + 1]) : a;
@@ -122,7 +139,10 @@ export function ExportStudio({ cfg, slides, live, period, kinds, startIndex, onC
     if (cancelled.current) return;
     const type = rec.mimeType || support.mime; // what the browser really produced decides the extension
     const blob = new Blob(chunks, { type });
-    setPhase({ name: "done", url: URL.createObjectURL(blob), file: `${base}.${type.startsWith("video/mp4") ? "mp4" : "webm"}`, size: blob.size });
+    const url = URL.createObjectURL(blob), want = idx.length * sec, got = await recordedSeconds(url);
+    // A starved encoder (slow or busy device) can silently drop most of a real-time recording, so say so instead of presenting a broken file as done.
+    const warn = got !== undefined && got < want * 0.8 ? `This browser could only record ${got.toFixed(1)} s of the expected ${want} s because it couldn't keep up. Close other tabs and apps, or choose fewer slides or SD quality, and record again.` : undefined;
+    setPhase({ name: "done", url, file: `${base}.${type.startsWith("video/mp4") ? "mp4" : "webm"}`, size: blob.size, warn });
   }
 
   async function start() {
@@ -201,6 +221,7 @@ export function ExportStudio({ cfg, slides, live, period, kinds, startIndex, onC
             {phase.name === "work" && <div className="mt-3" role="status"><div>{phase.label}</div><div role="progressbar" aria-label="Export progress" aria-valuenow={Math.round(phase.p * 100)} aria-valuemin={0} aria-valuemax={100} className="mt-1 h-2 overflow-hidden rounded-full bg-white/15"><div className="h-full bg-[#c8ff3d]" style={{ width: `${phase.p * 100}%` }} /></div></div>}
             {phase.name === "error" && <p role="alert" className="mt-3 text-[#ff8a8a]">{phase.msg}</p>}
             {phase.name === "done" && <p className="mt-3" role="status">Done: {fmtBytes(phase.size)}. <a className="font-bold underline" href={phase.url} download={phase.file}>Download {phase.file.split(".").pop()!.toUpperCase()}</a></p>}
+            {phase.name === "done" && phase.warn && <p className="mt-2 rounded-lg border border-danger/50 bg-danger/10 p-3 text-sm" role="alert">{phase.warn}</p>}
           </div>
         </div>
 

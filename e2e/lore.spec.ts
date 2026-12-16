@@ -269,7 +269,7 @@ test("Loreprint is deterministic and downloads a PNG", async ({ page }) => {
   expect((await dl).suggestedFilename()).toBe("loreprint-orbit-1x1-2026-1080.png");
 });
 
-test("video export records a real file with progress and honest format", async ({ page }) => {
+test("video export records a real file with progress and honest format @video", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/wrapped/demo");
   const bar = page.getByRole("progressbar").first();
@@ -281,6 +281,12 @@ test("video export records a real file with progress and honest format", async (
   await expect(dlg).toContainText(/Your browser will produce a (WebM|MP4) file/);
   await dlg.getByLabel("Seconds per slide").selectOption("1");
   await dlg.getByLabel("Aspect ratio").selectOption("1:1");
+  // Three slides, not all of them: the recording is real-time and slide capture is CPU-bound, so a 27-slide export takes ~50 s in Firefox
+  // on an idle machine and misses any fixed window under parallel load. Three still exercises capture, transitions and the recorder.
+  await dlg.getByRole("button", { name: "Summary" }).click();
+  await dlg.getByRole("checkbox", { name: /^1\./ }).check();
+  await dlg.getByRole("checkbox", { name: /^2\./ }).check();
+  await expect(dlg).toContainText("Slides (3 of");
   await dlg.getByRole("button", { name: "Record video" }).click();
   await expect(dlg.getByRole("progressbar", { name: "Export progress" })).toBeVisible({ timeout: 60_000 });
   const link = dlg.getByRole("link", { name: /Download (WEBM|MP4)/ });
@@ -295,10 +301,11 @@ test("video export records a real file with progress and honest format", async (
     }
     await v.play(); await new Promise((r) => setTimeout(r, 800)); const t = v.currentTime; v.pause();
     return { w: v.videoWidth, h: v.videoHeight, duration: v.duration, played: t, slides };
-  }, [await link.getAttribute("href"), total] as const);
+  }, [await link.getAttribute("href"), 3] as const);
   expect([media.w, media.h]).toEqual([720, 720]);
-  expect(Math.abs(media.duration - total)).toBeLessThan(2.5); // 1 s per slide
+  expect(Math.abs(media.duration - 3)).toBeLessThan(1.5); // 1 s per slide
   expect(media.played).toBeGreaterThan(0.2);
+  await expect(dlg.getByText(/could only record/)).toHaveCount(0); // the app's own duration check agrees the file is complete
   const dl = page.waitForEvent("download");
   await link.click();
   const file = await (await dl).path();
