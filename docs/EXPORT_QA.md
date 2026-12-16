@@ -14,7 +14,8 @@
 | Lore Identity cards (2160×2700) | **Pass** | rule text legible; artwork distinct per identity. `identity-and-life.png` |
 | Life Lore (4:5) | **Pass, 1 minor** | chapter pages put small body text in the upper half and leave the lower half empty. `identity-and-life.png` |
 
-## Defects and polish items (none release-critical, none fixed: feature freeze)
+## Defects and polish items
+**Status (beta.3): items 1–4 below were fixed after approval and re-checked in the story viewer, Export Studio PNG output at 1:1/4:5/16:9 and the Life Lore exports; Linux baseline for the Strava slide updated after inspection.** The list is kept as found.
 1. **Archetype slide shows a plain lime square or circle above the archetype name** in every platform's export. It is the settled state of the decorative `MorphShape`; it can read as a missing icon. *Polish, P2.*
 2. Strava 1:1 "How far you went": footnote crowds the last row. *P3.*
 3. Life Lore chapter slides at 4:5: small text and a large empty area. *P3.*

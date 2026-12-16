@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0-beta.3 (2026-12-16)
+Maintenance release. No new features, no new platforms; cloud features remain off.
+- **Visual polish** (from `docs/EXPORT_QA.md`): original per-archetype symbols replace the bare shape on the archetype slide; Strava "How far you went" footnote spacing; Life Lore chapter type now scales up when few platforms share a slide; clearer ChatGPT "details" footnote ("Message text is never read or stored").
+- **Runtime:** Node.js 24 LTS everywhere (`.nvmrc`, `engines`, CI, Vercel project setting 24.x).
+- **Dependencies:** Tailwind CSS and `@tailwindcss/turbopack` 4.3.5; GitHub Actions `checkout`, `setup-node`, `upload-artifact` at v7. `@types/node` 26 and TypeScript 7 deferred (TypeScript 7 does not resolve against `eslint-config-next`).
+- **Tests:** the "delete all data" e2e retries the confirmation fill until React has hydrated (a WebKit-only race in the test, not the app). One Linux visual baseline updated after inspection (Strava spacing).
+- **Docs and assets:** Dependabot review, visual export QA, tester access options, UAT plan, device sheet, v1.0 criteria, backlog, and the `portfolio/` asset package.
+
 ## 0.9.0-beta.2: first deployed beta (protected Vercel deployment)
 
 Fixes found while preparing deployment; no new product features. `v0.9.0-beta.1` is untouched.

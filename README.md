@@ -4,7 +4,7 @@
 
 Turns the data you already own into a Wrapped-style, swipeable recap. **Local-first:** files are parsed in the browser, stored in IndexedDB and analysed by a deterministic TypeScript engine. Accounts, sync and sharing are optional extras that need a Supabase project; guest mode needs no backend, no environment variables and no secrets.
 
-> **Status: private beta (v0.9.0-beta.2), not a stable release.** Local-first guest mode works without any backend; cloud features are disabled in beta builds.
+> **Status: private beta (v0.9.0-beta.3), not a stable release.** Local-first guest mode works without any backend; cloud features are disabled in beta builds.
 
 ![A Spotify recap at 16:9, all slides](docs/screenshots/recap-16x9.png)
 *Synthetic demo data only. The same slides export natively at 9:16, 1:1, 4:5 and 16:9.*
@@ -26,7 +26,7 @@ npx playwright test --project=firefox --project=webkit   # other engines
 - **Guided import** with diagnostics: detected platform, coverage, duplicates, skipped rows, unsupported fields, cancel and retry.
 - **Optional cloud (built, off in beta builds):** guest / private / account modes, consent-based sync of derived stats only, public share links (`/r/…`) showing only approved statistics.
 
-## Honest status (v0.9.0-beta.2, private beta)
+## Honest status (v0.9.0-beta.3, private beta)
 - **Only the ChatGPT importer has met a real export** (one export, counts and date range matched). Spotify, Discord, GitHub, Netflix, YouTube, Letterboxd and Strava are fixture-tested and labelled *Experimental*. See `docs/PLATFORMS.md`.
 - **Accounts, sync, OAuth sign-in and public share links are switched off** in beta and production builds (`NEXT_PUBLIC_LORE_CHANNEL`), because they have not been run against a live Supabase stack. Schema and RLS are tested on PGlite only. See `docs/SUPABASE.md`, `docs/SECURITY.md`.
 - Video and PDF export are experimental and browser-dependent. See `docs/EXPORT.md`.

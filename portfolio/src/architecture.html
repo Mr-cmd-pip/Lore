@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><style>
+*{box-sizing:border-box;margin:0}body{width:2400px;height:1200px;background:#0a0a0a;color:#f4f1e8;font-family:Inter,system-ui,sans-serif;padding:70px}
+h2{font-size:54px;letter-spacing:-2px}small{opacity:.65;font-size:28px;letter-spacing:0;font-weight:400}
+.row{display:flex;align-items:center;gap:26px;margin-top:40px}.box{border:3px solid #c6ff3a;border-radius:22px;padding:26px 30px;font-size:30px;line-height:1.3;width:300px;min-height:180px;background:#141414}
+.box b{display:block;font-size:34px;color:#c6ff3a;margin-bottom:8px}.ar{font-size:60px;color:#c6ff3a}
+.off{border:3px dashed #ff4f9a;border-radius:26px;padding:34px;margin-top:40px;background:#1a0f16}.off .box{border-color:#ff4f9a;width:430px}.off .box b{color:#ff4f9a}
+.note{margin-top:26px;font-size:28px;opacity:.8}
+</style><h2>Lore architecture <small>· everything left of the dashed box runs on your device</small></h2>
+<div class=row>
+<div class=box><b>Export file</b>JSON / CSV / ZIP you already own</div><div class=ar>→</div>
+<div class=box><b>Validation</b>size, entry and name limits, streaming inflate caps</div><div class=ar>→</div>
+<div class=box><b>Web worker</b>8 platform parsers + generic CSV</div><div class=ar>→</div>
+<div class=box><b>IndexedDB</b>normalized records only; message text never read</div><div class=ar>→</div>
+<div class=box><b>Analytics</b>deterministic, per-platform units, never summed</div></div>
+<div class=row style="margin-top:40px"><div class=ar style="width:120px">↳</div>
+<div class=box><b>Story viewer</b>shared slide renderer, Motion + GSAP</div><div class=box><b>Export Studio</b>PNG 4 ratios · video · PDF</div><div class=box><b>Life Lore</b>cross-platform chapters</div><div class=box><b>Loreprint · Identity</b>generative art, rule-based archetypes</div></div>
+<div class=off><div style="font-size:32px;color:#ff4f9a;margin-bottom:20px">OFF in beta and production builds (release-channel gate)</div>
+<div class=row style="margin:0"><div class=box><b>Supabase auth</b>email / OAuth</div><div class=box><b>Cloud sync</b>opt-in, derived stats only</div><div class=box><b>Share links</b>revocable, public later</div></div></div>
+<div class=note>Hosting: Vercel (Node.js 24), deployment protection on · CI: GitHub Actions on Linux (lint, types, unit, e2e ×4 engines, visual, video)</div>

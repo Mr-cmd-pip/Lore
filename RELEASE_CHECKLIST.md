@@ -12,6 +12,12 @@ Controlled private beta. Status as of 2026-12-16. Every checked box was run in t
 | **Disabled in beta** | All cloud features (channel gate), unless `NEXT_PUBLIC_LORE_CLOUD=verified` |
 | **Unsupported / not built** | Reddit, MyAnimeList, AniList, Last.fm, Steam, Instagram, TikTok importers; WebCodecs MP4; per-link OG images; Spotify/Discord OAuth (export-only by design) |
 
+## 0.9.0-beta.3 release checks (2026-12-16)
+- Node 24 everywhere; Vercel project `nodeVersion` read back as `24.x`.
+- Local on Node 24: ESLint clean, `tsc` clean, Vitest 223 passed/17 skipped, `npm audit` 0 vulnerabilities, production build compiles, Playwright desktop+mobile+firefox+webkit 208 passed with 6 Firefox timeouts under load that all pass when re-run in isolation (18/18); WebKit "delete all" race fixed in the test.
+- GitHub Actions on the release commit: all seven jobs green (check, e2e desktop/mobile/firefox/webkit, video, Linux visual). The manual `update_baselines` run changed exactly one baseline (Strava, inspected, committed).
+- Cloud still off, protection unchanged (see deployment verification below, re-run after the beta.3 deploy).
+
 ## Verification pass 2026-12-16 (post beta.2)
 - **Deployment:** newest production deployment is `bf10b13` (Ready; application code identical to the tagged `c79a82c`, only tests/docs differ). Both aliases (`lore-teal.vercel.app`, `lore-ghost-of-deadlines-past.vercel.app`) answer 302 to Vercel sign-in for `/` and `/api/account/delete`; project protection = Vercel Authentication, all deployments; the project lists 0 automation-bypass secrets; env holds only `NEXT_PUBLIC_LORE_CHANNEL` (Production, Preview) and `NEXT_PUBLIC_SITE_URL`; no Supabase/OAuth variables, so cloud is off.
 - **Limitation:** the bypass secret created for the live smoke test was revoked and the API confirms 0 entries, but it was **not independently re-tested after propagation** (one check immediately after revocation still returned 200, most likely propagation delay; I then deleted the local copy). Treat revocation as API-confirmed, not behaviour-confirmed. If this matters, rotate protection (disable and re-enable) or wait and note.

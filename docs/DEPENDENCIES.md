@@ -1,5 +1,7 @@
 # Dependabot review (2026-12-16)
 
+**Outcome (approved by the owner, applied in 0.9.0-beta.3):** #7 and #5 (Tailwind 4.3.5, lockfile regenerated so both packages match), #3, #2 and #1 (Actions v7, `ci.yml` conflict resolved by hand) merged; full CI green incl. Linux visual, and the manual baseline workflow (which exercises `upload-artifact` v7) ran green. #4 and #6 stay open by decision; `@types/node` should be 24.x to match the runtime, so #4 is not wanted until Node 26 is adopted. Original analysis follows.
+
 No GitHub security alerts are open (Dependabot alerts: 0; `npm audit`: 0), so **none of the seven PRs is a security update**. Every PR's own CI run (all seven checks incl. Linux visual and four-engine e2e) is green except #6. **Nothing has been merged**; this is the recommendation you asked for before changes.
 
 | PR | Change | Class | Lock/manifest impact | CI | Recommendation |

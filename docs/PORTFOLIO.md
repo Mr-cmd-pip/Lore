@@ -4,6 +4,8 @@
 **Lore** is a privacy-first, local-first web app that turns the data exports you already own (Spotify, Discord, GitHub, Netflix, YouTube, Letterboxd, Strava, ChatGPT, or any CSV) into a Wrapped-style recap, entirely in your browser: parsing in a web worker, storage in IndexedDB, deterministic analytics, and PNG/video/PDF exports in four aspect ratios. Nothing is uploaded; no analytics are installed. Currently a protected private beta (v0.9.0-beta.2). Stack: Next.js 16, React 19, TypeScript, Tailwind 4, Motion/GSAP, Vitest, Playwright, GitHub Actions, Vercel.
 
 ## Assets (all synthetic demo data)
+**The finished package is in [`portfolio/`](../portfolio/MANIFEST.md)**: cover image, landing/dashboard/feature screenshots (desktop and mobile), recaps for all eight platforms, Life Lore, Loreprint and Identity artwork, timeline and comparison pages, architecture diagram, tech-stack overview, and a 51 s captioned walkthrough video (`portfolio/walkthrough.mp4`, recorded with `qa/walkthrough.mjs`). The manifest lists size and intended use per file. The portfolio website itself was not touched.
+
 - `docs/screenshots/recap-16x9.png`, `docs/screenshots/recap-4x5.png`
 - Visual QA gallery: `docs/EXPORT_QA.md` and `docs/screenshots/qa/`
 - Architecture diagram: `docs/CASE_STUDY.md` (Mermaid)
@@ -29,7 +31,7 @@
 | 34–46 s | Export Studio: 9:16 → 1:1 → 4:5 → 16:9 flip | Four native layouts |
 | 46–54 s | Life Lore chapter, Loreprint art | One story, every platform |
 | 54–60 s | Settings → Delete everything → empty dashboard | Yours to delete. |
-Record with a fresh browser profile and the demo URLs (`/wrapped/demo?sources=demo:spotify,demo:netflix,demo:strava,demo:github&all=1`). Not yet recorded.
+Record with a fresh browser profile and the demo URLs (`/wrapped/demo?sources=demo:spotify,demo:netflix,demo:strava,demo:github&all=1`). Recorded: see `portfolio/walkthrough.mp4`. It has captions and no audio; add narration from the script above if wanted.
 
 ## Claims policy
 No user counts, testimonials, revenue or performance claims beyond the measured, caveated benchmarks. Label it "private beta".

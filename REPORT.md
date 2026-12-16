@@ -1,5 +1,8 @@
 # Lore: implementation report
 
+## v0.9.0-beta.3 maintenance sprint (2026-12-16)
+Approved scope only: Node 24 LTS standardisation, five Dependabot merges, four visual polish fixes, portfolio package (`portfolio/`), docs. No features, cloud still off, protection untouched, v1.0 not published. Results are in `RELEASE_CHECKLIST.md` and `CHANGELOG.md`.
+
 ## Post-beta.2 validation (2026-12-16)
 Deployment and security re-verified (`RELEASE_CHECKLIST.md`), Dependabot reviewed (`docs/DEPENDENCIES.md`), exports visually inspected (`docs/EXPORT_QA.md`), tester access options (`docs/TESTER_ACCESS.md`), UAT plan, device sheet, v1.0 criteria (`docs/V1_READINESS.md`: **not ready**, blocked on devices and tester feedback), portfolio kit (`docs/PORTFOLIO.md`, `docs/CASE_STUDY.md`). Real exports and physical devices remain unavailable.
 
