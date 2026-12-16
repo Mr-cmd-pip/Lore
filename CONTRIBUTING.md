@@ -9,6 +9,7 @@ Lore is in a **private-beta, scope-frozen** state (v0.9.0-beta.1): bug fixes, im
 - Next.js here has breaking changes: read `node_modules/next/dist/docs/` before changing Next code (see `AGENTS.md`).
 
 ## Setup
+Node.js **24 LTS** is the supported runtime (`.nvmrc`, `engines`, CI and Vercel all use it): `nvm use`.
 ```bash
 npm ci
 npm run dev        # http://localhost:3000, no environment variables needed

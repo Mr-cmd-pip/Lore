@@ -10,6 +10,7 @@ Turns the data you already own into a Wrapped-style, swipeable recap. **Local-fi
 *Synthetic demo data only. The same slides export natively at 9:16, 1:1, 4:5 and 16:9.*
 
 ## Run
+Requires **Node.js 24 LTS** (`nvm use` reads `.nvmrc`).
 ```bash
 npm install
 npm run dev            # http://localhost:3000

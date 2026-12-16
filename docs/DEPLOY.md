@@ -15,6 +15,7 @@ Nothing here has been run for you: no repository, project, deployment or paid se
 Private beta = a Vercel project with Deployment Protection enabled, so only people you invite can open it. That is the safest way to collect real-user feedback before anything is public.
 
 ## 1. Build locally first
+Runtime: Node.js **24.x** everywhere (`.nvmrc`, `engines`, CI, and the Vercel project setting).
 ```bash
 npm ci && npx tsc --noEmit && npm run lint && npm test && npm run build
 ```

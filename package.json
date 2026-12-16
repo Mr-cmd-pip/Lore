@@ -2,6 +2,9 @@
   "name": "lore",
   "version": "0.9.0-beta.2",
   "license": "MIT",
+  "engines": {
+    "node": "24.x"
+  },
   "author": "Matthew Rimar Martus",
   "repository": {
     "type": "git",
