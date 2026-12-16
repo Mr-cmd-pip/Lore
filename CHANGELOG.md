@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- Reverted the 1.0.0 UI polish (sidebar icons, landing hero, dashboard) at the owner's request. The `v1.0.0` tag still contains it.
+
 ## 1.0.0 (2026-12-16)
 First stable release, published on the owner's explicit decision. Not yet done: physical-device testing (`docs/DEVICE_TESTING.md`) and real beta feedback; only the ChatGPT importer has been validated against a real export, so the other importers remain labelled Experimental. Cloud features remain off.
 - **UI polish:** one labelled sidebar with a distinct icon per page (duplicate icon rail removed); calmer landing hero (sentence-case kicker, 700-weight headline with readable word gaps, shapes kept to the right, one primary button); dashboard with lighter numerals, shorter copy and no mini charts.
